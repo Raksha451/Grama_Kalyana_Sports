@@ -201,14 +201,12 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             "KABADDI" -> score.teamAScore
             "VOLLEYBALL" -> score.teamASets
             "CRICKET" -> score.teamARuns
-            "SOCCER" -> score.teamAGoals
             else -> 0
         }
         val scoreB = when(score.type) {
             "KABADDI" -> score.teamBScore
             "VOLLEYBALL" -> score.teamBSets
             "CRICKET" -> score.teamBRuns
-            "SOCCER" -> score.teamBGoals
             else -> 0
         }
         localDb.matchDao().getMatchById(matchId)?.let {
