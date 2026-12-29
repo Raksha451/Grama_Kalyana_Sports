@@ -2,7 +2,6 @@ package com.gramakalyana.sports.ui.utils
 
 import android.content.Context
 import android.graphics.Bitmap
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.DashPathEffect
 import android.graphics.Paint
@@ -20,12 +19,17 @@ import java.util.Locale
 
 object BitmapExporter {
 
-    suspend fun createScorecardBitmap(context: Context, match: Match): Bitmap {
+    suspend fun createScorecardBitmap(
+        context: Context,
+        match: Match,
+        teamAName: String = "TEAM A",
+        teamBName: String = "TEAM B"
+    ): Bitmap {
         val width = 1080
-        val height = 1450 // Slightly taller to accommodate MOM
-        
+        val height = 1450
+
         val bitmap = createBitmap(width, height, Bitmap.Config.ARGB_8888)
-        
+
         // Fetch MOM name if exists
         var momName = ""
         if (match.manOfTheMatchId != null) {
@@ -85,7 +89,7 @@ object BitmapExporter {
             }
 
             secondaryPaint.textSize = 40f
-            drawText("TEAM A", width * 0.25f, currentY, secondaryPaint)
+            drawText(teamAName, width * 0.25f, currentY, secondaryPaint)
             secondaryPaint.textSize = 100f
             drawText(scoreA, width * 0.25f, currentY + 130f, secondaryPaint)
 
@@ -93,7 +97,7 @@ object BitmapExporter {
             drawText("VS", width / 2f, currentY + 80f, primaryPaint)
 
             secondaryPaint.textSize = 40f
-            drawText("TEAM B", width * 0.75f, currentY, secondaryPaint)
+            drawText(teamBName, width * 0.75f, currentY, secondaryPaint)
             secondaryPaint.textSize = 100f
             drawText(scoreB, width * 0.75f, currentY + 130f, secondaryPaint)
 
@@ -126,9 +130,23 @@ object BitmapExporter {
             currentY += 120f
 
             val winnerText = if (match.status.name == "COMPLETED") {
-                val sA = score.teamAScore // Simplification for winner logic in bitmap
-                val sB = score.teamBScore
-                if (sA > sB) "WINNER: TEAM A" else if (sB > sA) "WINNER: TEAM B" else "RESULT: DRAW"
+                val sA = when (score.type) {
+                    "CRICKET" -> score.teamARuns
+                    "SOCCER" -> score.teamAGoals
+                    "VOLLEYBALL" -> score.teamASets
+                    else -> score.teamAScore
+                }
+                val sB = when (score.type) {
+                    "CRICKET" -> score.teamBRuns
+                    "SOCCER" -> score.teamBGoals
+                    "VOLLEYBALL" -> score.teamBSets
+                    else -> score.teamBScore
+                }
+                when {
+                    sA > sB -> "WINNER: $teamAName"
+                    sB > sA -> "WINNER: $teamBName"
+                    else -> "RESULT: DRAW"
+                }
             } else {
                 "MATCH IN PROGRESS"
             }

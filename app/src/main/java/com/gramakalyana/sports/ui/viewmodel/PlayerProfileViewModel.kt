@@ -7,6 +7,7 @@ import com.gramakalyana.sports.data.model.SportType
 import com.gramakalyana.sports.data.model.Team
 import com.gramakalyana.sports.data.model.Tournament
 import com.gramakalyana.sports.data.repository.SportsRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,18 +25,34 @@ class PlayerProfileViewModel(private val repository: SportsRepository = SportsRe
     private val _tournament = MutableStateFlow<Tournament?>(null)
     val tournament: StateFlow<Tournament?> = _tournament
 
+    private var playerJob: Job? = null
+    private var teamJob: Job? = null
+    private var tournamentJob: Job? = null
+
+    private var loadedTeamId: String? = null
+    private var loadedTournamentId: String? = null
+
     fun loadPlayerProfile(playerId: String) {
-        viewModelScope.launch {
+        playerJob?.cancel()
+        playerJob = viewModelScope.launch {
             repository.getPlayer(playerId).collect { player ->
                 _player.value = player
-                player?.teamId?.let { teamId ->
-                    if (teamId.isNotBlank()) {
+                val teamId = player?.teamId.orEmpty()
+                if (teamId.isNotBlank() && teamId != loadedTeamId) {
+                    loadedTeamId = teamId
+                    teamJob?.cancel()
+                    teamJob = viewModelScope.launch {
                         repository.getTeam(teamId).collect { team ->
                             _team.value = team
-                            team?.tournamentId?.let { tournamentId ->
-                                repository.getTournament(tournamentId).collect { tournament ->
-                                    _tournament.value = tournament
-                                    _sportType.value = tournament?.sportType
+                            val tournamentId = team?.tournamentId.orEmpty()
+                            if (tournamentId.isNotBlank() && tournamentId != loadedTournamentId) {
+                                loadedTournamentId = tournamentId
+                                tournamentJob?.cancel()
+                                tournamentJob = viewModelScope.launch {
+                                    repository.getTournament(tournamentId).collect { tournament ->
+                                        _tournament.value = tournament
+                                        _sportType.value = tournament?.sportType
+                                    }
                                 }
                             }
                         }

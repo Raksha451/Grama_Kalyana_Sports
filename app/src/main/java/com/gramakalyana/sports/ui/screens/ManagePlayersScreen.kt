@@ -14,7 +14,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gramakalyana.sports.data.model.Player
 import com.gramakalyana.sports.ui.viewmodel.PlayersViewModel
@@ -61,11 +60,11 @@ fun ManagePlayersScreen(
         floatingActionButton = {
             if (isAdmin) {
                 FloatingActionButton(
-                    onClick = { 
+                    onClick = {
                         playerName = ""
                         jerseyNumber = ""
                         position = ""
-                        showAddDialog = true 
+                        showAddDialog = true
                     },
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary
@@ -81,13 +80,17 @@ fun ManagePlayersScreen(
                 .fillMaxSize()
                 .background(MaterialTheme.colorScheme.background)
         ) {
-            // Player count display
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.3f)
             ) {
+                val countLabel = if (teamId == "global") {
+                    "Total Players: ${players.size}"
+                } else {
+                    "Total Players in Team: ${players.size}"
+                }
                 Text(
-                    text = "Total Players in Team: ${players.size}",
+                    text = countLabel,
                     modifier = Modifier.padding(16.dp),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.Bold,
@@ -109,7 +112,11 @@ fun ManagePlayersScreen(
                     ) {
                         ListItem(
                             headlineContent = { Text(player.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                            supportingContent = { Text("Position: ${player.position} | Jersey: #${player.jerseyNumber}") },
+                            supportingContent = {
+                                val pos = player.position?.ifBlank { "Player" } ?: "Player"
+                                val jersey = player.jerseyNumber?.toString() ?: "-"
+                                Text("Position: $pos | Jersey: #$jersey")
+                            },
                             leadingContent = {
                                 Icon(Icons.Default.Person, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                             },
@@ -159,17 +166,17 @@ fun ManagePlayersScreen(
                 },
                 confirmButton = {
                     Button(
-                        onClick = { 
+                        onClick = {
                             if (playerName.isNotBlank()) {
                                 viewModel.addPlayer(
                                     Player(
-                                        name = playerName,
+                                        name = playerName.trim(),
                                         jerseyNumber = jerseyNumber.toIntOrNull(),
-                                        position = position
+                                        position = position.trim().ifBlank { null }
                                     ),
                                     teamId
                                 )
-                                showAddDialog = false 
+                                showAddDialog = false
                             }
                         }
                     ) {

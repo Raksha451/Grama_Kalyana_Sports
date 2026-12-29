@@ -48,6 +48,9 @@ interface TournamentDao {
     @Query("SELECT * FROM tournaments")
     suspend fun getAllTournaments(): List<TournamentEntity>
 
+    @Query("SELECT * FROM tournaments WHERE id = :id")
+    suspend fun getTournamentById(id: String): TournamentEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTournament(tournament: TournamentEntity)
 }
@@ -69,14 +72,29 @@ interface TeamDao {
     @Query("SELECT * FROM teams WHERE tournamentId = :tournamentId")
     suspend fun getTeamsForTournament(tournamentId: String): List<TeamEntity>
 
+    @Query("SELECT * FROM teams")
+    suspend fun getAllTeams(): List<TeamEntity>
+
+    @Query("SELECT * FROM teams WHERE id = :teamId")
+    suspend fun getTeamById(teamId: String): TeamEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertTeam(team: TeamEntity)
+
+    @Query("DELETE FROM teams WHERE id = :teamId")
+    suspend fun deleteTeam(teamId: String)
 }
 
 @Dao
 interface PlayerDao {
     @Query("SELECT * FROM players WHERE teamId = :teamId")
     suspend fun getPlayersForTeam(teamId: String): List<PlayerEntity>
+
+    @Query("SELECT * FROM players")
+    suspend fun getAllPlayers(): List<PlayerEntity>
+
+    @Query("SELECT * FROM players WHERE id = :playerId")
+    suspend fun getPlayerById(playerId: String): PlayerEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlayer(player: PlayerEntity)

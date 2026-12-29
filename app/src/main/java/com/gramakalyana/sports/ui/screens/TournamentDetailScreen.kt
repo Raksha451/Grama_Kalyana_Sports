@@ -17,8 +17,10 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
-import com.gramakalyana.sports.data.model.Tournament
+import com.gramakalyana.sports.data.model.MatchStatus
 import com.gramakalyana.sports.data.model.Team
+import com.gramakalyana.sports.data.model.Tournament
+import com.gramakalyana.sports.ui.viewmodel.MatchesViewModel
 import com.gramakalyana.sports.ui.viewmodel.TeamsViewModel
 import com.gramakalyana.sports.ui.viewmodel.TournamentViewModel
 
@@ -32,18 +34,21 @@ fun TournamentDetailScreen(
     onViewSchedule: () -> Unit,
     tournamentViewModel: TournamentViewModel = viewModel(),
     teamsViewModel: TeamsViewModel = viewModel(),
+    matchesViewModel: MatchesViewModel = viewModel(),
     isAdmin: Boolean = false
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Overview", "Teams", "Schedule")
-    
+
     val tournaments by tournamentViewModel.tournaments.collectAsState()
     val tournament = tournaments.find { it.id == tournamentId }
-    
+
     val teams by teamsViewModel.teams.collectAsState()
+    val matches by matchesViewModel.matches.collectAsState()
 
     LaunchedEffect(tournamentId) {
         teamsViewModel.loadTeams(tournamentId)
+        matchesViewModel.loadMatches(tournamentId)
     }
 
     Scaffold(
@@ -84,18 +89,23 @@ fun TournamentDetailScreen(
                     Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        text = { 
+                        text = {
                             Text(
                                 title,
                                 color = if (selectedTab == index) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onPrimary
-                            ) 
+                            )
                         }
                     )
                 }
             }
 
             when (selectedTab) {
-                0 -> TournamentOverviewContent(tournament)
+                0 -> TournamentOverviewContent(
+                    tournament = tournament,
+                    totalTeams = teams.size,
+                    matchesPlayed = matches.count { it.status == MatchStatus.COMPLETED },
+                    totalMatches = matches.size
+                )
                 1 -> TournamentTeamsContent(teams, onManageTeams, onTeamSelected, isAdmin)
                 2 -> TournamentScheduleContent(onViewSchedule)
             }
@@ -104,14 +114,19 @@ fun TournamentDetailScreen(
 }
 
 @Composable
-fun TournamentOverviewContent(tournament: Tournament?) {
+fun TournamentOverviewContent(
+    tournament: Tournament?,
+    totalTeams: Int,
+    matchesPlayed: Int,
+    totalMatches: Int
+) {
     Column(modifier = Modifier.padding(16.dp)) {
         Text(tournament?.name ?: "Loading...", fontSize = 22.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
         Text("Location: ${tournament?.venue ?: "N/A"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
         Text("Sport: ${tournament?.sportType?.name ?: "N/A"}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        
+
         Spacer(modifier = Modifier.height(24.dp))
-        
+
         Card(
             modifier = Modifier.fillMaxWidth(),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
@@ -119,8 +134,8 @@ fun TournamentOverviewContent(tournament: Tournament?) {
             Column(modifier = Modifier.padding(16.dp)) {
                 Text("Stats Summary", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                 Spacer(modifier = Modifier.height(8.dp))
-                Text("Total Teams: --", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Matches Played: --", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Total Teams: $totalTeams", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Matches Played: $matchesPlayed / $totalMatches", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
@@ -128,7 +143,7 @@ fun TournamentOverviewContent(tournament: Tournament?) {
 
 @Composable
 fun TournamentTeamsContent(
-    teams: List<Team>, 
+    teams: List<Team>,
     onManageTeams: () -> Unit,
     onTeamSelected: (String) -> Unit,
     isAdmin: Boolean
@@ -150,17 +165,20 @@ fun TournamentTeamsContent(
                 }
             }
         }
-        
+
         LazyColumn {
             items(teams) { team ->
                 ListItem(
                     modifier = Modifier.clickable { onTeamSelected(team.id) },
                     headlineContent = { Text(team.name, fontWeight = FontWeight.Bold) },
-                    supportingContent = { Text("${team.players.size} Players") },
+                    supportingContent = {
+                        val villagePart = if (team.villageName.isNotBlank()) "${team.villageName} • " else ""
+                        Text("$villagePart${team.players.size} Players")
+                    },
                     trailingContent = { Text("View Players →", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
-                Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
@@ -170,18 +188,18 @@ fun TournamentTeamsContent(
 fun TournamentScheduleContent(onViewSchedule: () -> Unit) {
     Column(modifier = Modifier.padding(16.dp)) {
         Button(
-            onClick = onViewSchedule, 
+            onClick = onViewSchedule,
             modifier = Modifier.fillMaxWidth().height(50.dp),
             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
         ) {
             Text("FULL SCHEDULE / FIXTURES", fontWeight = FontWeight.Bold)
         }
-        
+
         Spacer(modifier = Modifier.height(24.dp))
-        
+
         Text("Quick View", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 18.sp)
         Spacer(modifier = Modifier.height(8.dp))
-        
+
         Text("Navigate to full schedule to see all matches.", color = MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }

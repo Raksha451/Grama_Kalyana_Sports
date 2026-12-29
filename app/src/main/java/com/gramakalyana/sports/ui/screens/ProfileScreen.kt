@@ -1,5 +1,6 @@
 package com.gramakalyana.sports.ui.screens
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -12,8 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -27,6 +28,7 @@ fun ProfileScreen(
 ) {
     val auth = FirebaseAuth.getInstance()
     val userEmail = auth.currentUser?.email ?: "guest@sports.com"
+    val context = LocalContext.current
 
     Scaffold(
         topBar = {
@@ -81,12 +83,16 @@ fun ProfileScreen(
             ProfileMenuItem(
                 icon = Icons.Default.Settings,
                 title = "Account Settings",
-                onClick = {}
+                onClick = {
+                    Toast.makeText(context, "Signed in as $userEmail (${userRole.uppercase()})", Toast.LENGTH_SHORT).show()
+                }
             )
             ProfileMenuItem(
                 icon = Icons.Default.Notifications,
                 title = "Notifications",
-                onClick = {}
+                onClick = {
+                    Toast.makeText(context, "Live match notifications coming soon", Toast.LENGTH_SHORT).show()
+                }
             )
             ProfileMenuItem(
                 icon = Icons.Default.ExitToApp,

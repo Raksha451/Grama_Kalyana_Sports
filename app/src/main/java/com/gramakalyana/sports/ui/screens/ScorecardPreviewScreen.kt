@@ -35,9 +35,11 @@ fun ScorecardPreviewScreen(
     viewModel: MatchesViewModel = viewModel()
 ) {
     val match by viewModel.currentMatch.collectAsState()
+    val teams by viewModel.teams.collectAsState()
+    val players by viewModel.players.collectAsState()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    
+
     // Check if user is logged in (Admin/Scorer). Fans use public view without login.
     val isAuthorized = remember { FirebaseAuth.getInstance().currentUser != null }
 
@@ -47,8 +49,10 @@ fun ScorecardPreviewScreen(
 
     val shareAction = {
         match?.let { currentMatch ->
+            val nameA = teams.find { it.id == currentMatch.teamAId }?.name ?: "TEAM A"
+            val nameB = teams.find { it.id == currentMatch.teamBId }?.name ?: "TEAM B"
             scope.launch {
-                val bitmap = BitmapExporter.createScorecardBitmap(context, currentMatch)
+                val bitmap = BitmapExporter.createScorecardBitmap(context, currentMatch, nameA, nameB)
                 ShareUtils.shareBitmap(context, bitmap, "scorecard_${currentMatch.id}")
             }
         }
@@ -92,6 +96,10 @@ fun ScorecardPreviewScreen(
                     CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
                 }
             } else {
+                val nameA = teams.find { it.id == currentMatch.teamAId }?.name ?: "TEAM A"
+                val nameB = teams.find { it.id == currentMatch.teamBId }?.name ?: "TEAM B"
+                val momName = currentMatch.manOfTheMatchId?.let { id -> players.find { it.id == id }?.name }
+
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -110,9 +118,9 @@ fun ScorecardPreviewScreen(
                             fontSize = 16.sp
                         )
                         Text("Official Match Scorecard", fontSize = 12.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        
+
                         Spacer(modifier = Modifier.height(20.dp))
-                        
+
                         val s = currentMatch.score ?: Score()
                         val (scoreA, scoreB) = when (s.type) {
                             "KABADDI" -> s.teamAScore.toString() to s.teamBScore.toString()
@@ -127,58 +135,62 @@ fun ScorecardPreviewScreen(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            ScorecardTeamItem("TEAM A", scoreA)
+                            ScorecardTeamItem(nameA, scoreA)
                             Text("VS", fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary, fontSize = 20.sp)
-                            ScorecardTeamItem("TEAM B", scoreB)
+                            ScorecardTeamItem(nameB, scoreB)
                         }
-                        
+
                         Spacer(modifier = Modifier.height(20.dp))
-                        
+
                         DashedDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        
+
                         Spacer(modifier = Modifier.height(16.dp))
-                        
+
                         val sdf = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
                         Text("Status: ${currentMatch.status.name}", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
                         Text("Match ID: ${currentMatch.id.take(8)}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
                         Text("Date: ${sdf.format(Date(currentMatch.startTime))}", fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface)
-                        
-                        if (currentMatch.manOfTheMatchId != null) {
+
+                        if (!momName.isNullOrBlank()) {
                             Spacer(modifier = Modifier.height(8.dp))
-                            Text("Man of the Match Selected", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
+                            Text("Man of the Match: $momName", color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Bold)
                         }
 
                         Spacer(modifier = Modifier.height(16.dp))
-                        
+
                         val winnerText = if (currentMatch.status.name == "COMPLETED") {
-                             val sA = when(s.type) {
-                                 "CRICKET" -> s.teamARuns
-                                 "SOCCER" -> s.teamAGoals
-                                 "VOLLEYBALL" -> s.teamASets
-                                 else -> s.teamAScore
-                             }
-                             val sB = when(s.type) {
-                                 "CRICKET" -> s.teamBRuns
-                                 "SOCCER" -> s.teamBGoals
-                                 "VOLLEYBALL" -> s.teamBSets
-                                 else -> s.teamBScore
-                             }
-                             if (sA > sB) "WINNER: TEAM A" else if (sB > sA) "WINNER: TEAM B" else "RESULT: DRAW"
+                            val sA = when (s.type) {
+                                "CRICKET" -> s.teamARuns
+                                "SOCCER" -> s.teamAGoals
+                                "VOLLEYBALL" -> s.teamASets
+                                else -> s.teamAScore
+                            }
+                            val sB = when (s.type) {
+                                "CRICKET" -> s.teamBRuns
+                                "SOCCER" -> s.teamBGoals
+                                "VOLLEYBALL" -> s.teamBSets
+                                else -> s.teamBScore
+                            }
+                            when {
+                                sA > sB -> "WINNER: $nameA"
+                                sB > sA -> "WINNER: $nameB"
+                                else -> "RESULT: DRAW"
+                            }
                         } else {
                             "MATCH IN PROGRESS"
                         }
-                        
+
                         Text(winnerText, color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.Black, fontSize = 18.sp)
-                        
+
                         Spacer(modifier = Modifier.height(24.dp))
-                        
+
                         Text("Powered by Grama Kalyana App", fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                 }
-                
+
                 if (isAuthorized) {
                     Spacer(modifier = Modifier.height(32.dp))
-                    
+
                     Button(
                         onClick = { shareAction() },
                         modifier = Modifier.fillMaxWidth().height(56.dp),

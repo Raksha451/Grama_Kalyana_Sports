@@ -19,6 +19,8 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gramakalyana.sports.data.model.*
 import com.gramakalyana.sports.ui.viewmodel.ScoringViewModel
+import java.util.Locale
+import kotlin.math.floor
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -61,6 +63,11 @@ fun LiveScoringScreen(
                 CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
             }
         } else {
+            val sportType = tournament?.sportType?.name ?: currentMatch.score?.type ?: "KABADDI"
+            val currentScore = currentMatch.score ?: Score(type = sportType)
+            val nameA = teamA?.name ?: "Team A"
+            val nameB = teamB?.name ?: "Team B"
+
             LazyColumn(
                 modifier = Modifier
                     .padding(padding)
@@ -71,18 +78,13 @@ fun LiveScoringScreen(
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 item {
-                    ScoreboardHeader(currentMatch, teamA?.name ?: "Team A", teamB?.name ?: "Team B")
+                    ScoreboardHeader(currentMatch, nameA, nameB)
                 }
 
                 if (currentMatch.status == MatchStatus.SCHEDULED) {
                     item {
                         Button(
-                            onClick = { 
-                                val initialScore = Score(type = tournament?.sportType?.name ?: "KABADDI")
-                                viewModel.updateScore(matchId, initialScore)
-                                // Assuming repository has a way to update status, or we do it via updateScore if it handles it
-                                // For now, let's just make sure the score object exists with correct type
-                            },
+                            onClick = { viewModel.startMatch(matchId, sportType) },
                             modifier = Modifier.fillMaxWidth().height(56.dp),
                             colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
                         ) {
@@ -94,22 +96,19 @@ fun LiveScoringScreen(
                 }
 
                 item {
-                    val sportType = tournament?.sportType?.name ?: currentMatch.score?.type ?: "KABADDI"
-                    val currentScore = currentMatch.score ?: Score(type = sportType)
-                    
                     when (sportType) {
-                        "KABADDI" -> KabaddiControls(currentScore, teamA?.name ?: "A", teamB?.name ?: "B") { viewModel.updateScore(matchId, it) }
-                        "VOLLEYBALL" -> VolleyballControls(currentScore, teamA?.name ?: "A", teamB?.name ?: "B") { viewModel.updateScore(matchId, it) }
-                        "CRICKET" -> CricketControls(currentScore, teamA?.name ?: "A", teamB?.name ?: "B") { viewModel.updateScore(matchId, it) }
-                        "SOCCER" -> SoccerControls(currentScore, teamA?.name ?: "A", teamB?.name ?: "B") { viewModel.updateScore(matchId, it) }
+                        "KABADDI" -> KabaddiControls(currentScore, nameA, nameB) { viewModel.updateScore(matchId, it) }
+                        "VOLLEYBALL" -> VolleyballControls(currentScore, nameA, nameB) { viewModel.updateScore(matchId, it) }
+                        "CRICKET" -> CricketControls(currentScore, nameA, nameB) { viewModel.updateScore(matchId, it) }
+                        "SOCCER" -> SoccerControls(currentScore, nameA, nameB) { viewModel.updateScore(matchId, it) }
                     }
                 }
 
                 item {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     Text(
-                        "Update Player Stats", 
-                        fontWeight = FontWeight.Bold, 
+                        "Update Player Stats",
+                        fontWeight = FontWeight.Bold,
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.primary
                     )
@@ -119,7 +118,7 @@ fun LiveScoringScreen(
                     PlayerScoringRow(
                         player = player,
                         isMOM = currentMatch.manOfTheMatchId == player.id,
-                        sportType = tournament?.sportType?.name ?: currentMatch.score?.type ?: "KABADDI",
+                        sportType = sportType,
                         onSelectMOM = { viewModel.updateManOfTheMatch(matchId, player.id) },
                         onUpdateStat = { statKey, increment -> viewModel.updatePlayerStat(player.id, statKey, increment) }
                     )
@@ -128,7 +127,22 @@ fun LiveScoringScreen(
                 item {
                     Spacer(modifier = Modifier.height(24.dp))
                     Button(
-                        onClick = { onFinish(matchId) },
+                        onClick = {
+                            val (valA, valB) = when (currentScore.type) {
+                                "KABADDI" -> currentScore.teamAScore to currentScore.teamBScore
+                                "VOLLEYBALL" -> currentScore.teamASets to currentScore.teamBSets
+                                "CRICKET" -> currentScore.teamARuns to currentScore.teamBRuns
+                                "SOCCER" -> currentScore.teamAGoals to currentScore.teamBGoals
+                                else -> currentScore.teamAScore to currentScore.teamBScore
+                            }
+                            val winnerId = when {
+                                valA > valB -> currentMatch.teamAId
+                                valB > valA -> currentMatch.teamBId
+                                else -> null
+                            }
+                            viewModel.finishMatch(matchId, winnerId)
+                            onFinish(matchId)
+                        },
                         modifier = Modifier.fillMaxWidth().height(56.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.error,
@@ -150,21 +164,48 @@ fun ScoreboardHeader(match: Match, nameA: String, nameB: String) {
         modifier = Modifier.fillMaxWidth(),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(16.dp).fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+            horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            val (scoreA, scoreB) = when (score.type) {
-                "KABADDI" -> score.teamAScore.toString() to score.teamBScore.toString()
-                "VOLLEYBALL" -> score.teamASets.toString() to score.teamBSets.toString()
-                "CRICKET" -> "${score.teamARuns}/${score.teamAWickets}" to "${score.teamBRuns}/${score.teamBWickets}"
-                "SOCCER" -> score.teamAGoals.toString() to score.teamBGoals.toString()
-                else -> "0" to "0"
+            Text(
+                "${match.status.name} • ${score.type}",
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.secondary
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                val (scoreA, scoreB) = when (score.type) {
+                    "KABADDI" -> score.teamAScore.toString() to score.teamBScore.toString()
+                    "VOLLEYBALL" -> score.teamASets.toString() to score.teamBSets.toString()
+                    "CRICKET" -> "${score.teamARuns}/${score.teamAWickets}" to "${score.teamBRuns}/${score.teamBWickets}"
+                    "SOCCER" -> score.teamAGoals.toString() to score.teamBGoals.toString()
+                    else -> "0" to "0"
+                }
+                TeamScoreBox(nameA, scoreA)
+                Text("VS", fontSize = 24.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                TeamScoreBox(nameB, scoreB)
             }
-            TeamScoreBox(nameA, scoreA)
-            Text("VS", fontSize = 24.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-            TeamScoreBox(nameB, scoreB)
+            if (score.type == "VOLLEYBALL") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Current Set: ${score.currentSetAPoints} - ${score.currentSetBPoints}",
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else if (score.type == "CRICKET") {
+                Spacer(modifier = Modifier.height(8.dp))
+                Text(
+                    "Overs: ${String.format(Locale.US, "%.1f", score.teamAOvers)} | ${String.format(Locale.US, "%.1f", score.teamBOvers)}",
+                    fontWeight = FontWeight.Medium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         }
     }
 }
@@ -231,50 +272,104 @@ fun SoccerControls(score: Score, nameA: String, nameB: String, onUpdate: (Score)
 
 @Composable
 fun KabaddiControls(score: Score, nameA: String, nameB: String, onUpdate: (Score) -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            Button(onClick = { onUpdate(score.copy(teamAScore = score.teamAScore + 1)) }) { Text("+1 $nameA") }
-            Button(onClick = { onUpdate(score.copy(teamBScore = score.teamBScore + 1)) }) { Text("+1 $nameB") }
+            Button(onClick = { onUpdate(score.copy(type = "KABADDI", teamAScore = score.teamAScore + 1)) }) { Text("+1 $nameA") }
+            Button(onClick = { onUpdate(score.copy(type = "KABADDI", teamBScore = score.teamBScore + 1)) }) { Text("+1 $nameB") }
         }
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
             Button(
-                onClick = { onUpdate(score.copy(teamARaids = score.teamARaids + 1)) },
+                onClick = { onUpdate(score.copy(type = "KABADDI", teamARaids = score.teamARaids + 1, teamAScore = score.teamAScore + 1)) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
             ) { Text("Raid $nameA") }
             Button(
-                onClick = { onUpdate(score.copy(teamBRaids = score.teamBRaids + 1)) },
+                onClick = { onUpdate(score.copy(type = "KABADDI", teamBRaids = score.teamBRaids + 1, teamBScore = score.teamBScore + 1)) },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
             ) { Text("Raid $nameB") }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            OutlinedButton(
+                onClick = { onUpdate(score.copy(type = "KABADDI", teamATackles = score.teamATackles + 1, teamAScore = score.teamAScore + 1)) }
+            ) { Text("Tackle $nameA") }
+            OutlinedButton(
+                onClick = { onUpdate(score.copy(type = "KABADDI", teamBTackles = score.teamBTackles + 1, teamBScore = score.teamBScore + 1)) }
+            ) { Text("Tackle $nameB") }
         }
     }
 }
 
 @Composable
 fun VolleyballControls(score: Score, nameA: String, nameB: String, onUpdate: (Score) -> Unit) {
-    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-        Button(onClick = { onUpdate(score.copy(currentSetAPoints = score.currentSetAPoints + 1)) }) { Text("Point $nameA") }
-        Button(onClick = { onUpdate(score.copy(currentSetBPoints = score.currentSetBPoints + 1)) }) { Text("Point $nameB") }
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            Button(onClick = { onUpdate(score.copy(type = "VOLLEYBALL", currentSetAPoints = score.currentSetAPoints + 1)) }) {
+                Text("+1 Pt $nameA")
+            }
+            Button(onClick = { onUpdate(score.copy(type = "VOLLEYBALL", currentSetBPoints = score.currentSetBPoints + 1)) }) {
+                Text("+1 Pt $nameB")
+            }
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+            OutlinedButton(onClick = {
+                val updatedSets = score.setScores + "${score.currentSetAPoints}-${score.currentSetBPoints}"
+                onUpdate(score.copy(type = "VOLLEYBALL", teamASets = score.teamASets + 1, currentSetAPoints = 0, currentSetBPoints = 0, setScores = updatedSets))
+            }) { Text("Set $nameA") }
+            OutlinedButton(onClick = {
+                val updatedSets = score.setScores + "${score.currentSetAPoints}-${score.currentSetBPoints}"
+                onUpdate(score.copy(type = "VOLLEYBALL", teamBSets = score.teamBSets + 1, currentSetAPoints = 0, currentSetBPoints = 0, setScores = updatedSets))
+            }) { Text("Set $nameB") }
+        }
+    }
+}
+
+private fun incrementCricketOvers(currentOvers: Float): Float {
+    val completed = floor(currentOvers.toDouble()).toInt()
+    val balls = Math.round((currentOvers - completed) * 10)
+    return if (balls >= 5) {
+        (completed + 1).toFloat()
+    } else {
+        completed + (balls + 1) / 10f
     }
 }
 
 @Composable
 fun CricketControls(score: Score, nameA: String, nameB: String, onUpdate: (Score) -> Unit) {
+    val battingTeamName = if (score.currentInnings == 1) nameA else nameB
     Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Innings: ${score.currentInnings}", fontWeight = FontWeight.Bold)
+        Text("Innings ${score.currentInnings}: $battingTeamName Batting", fontWeight = FontWeight.Bold)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = { onUpdate(score.copy(teamARuns = score.teamARuns + 1)) }) { Text("1 Run") }
-            Button(onClick = { onUpdate(score.copy(teamARuns = score.teamARuns + 4)) }) { Text("4 Runs") }
-            Button(onClick = { onUpdate(score.copy(teamARuns = score.teamARuns + 6)) }) { Text("6 Runs") }
+            listOf(1, 4, 6).forEach { runs ->
+                Button(onClick = {
+                    if (score.currentInnings == 1) {
+                        onUpdate(score.copy(type = "CRICKET", teamARuns = score.teamARuns + runs))
+                    } else {
+                        onUpdate(score.copy(type = "CRICKET", teamBRuns = score.teamBRuns + runs))
+                    }
+                }) { Text("+$runs") }
+            }
+            OutlinedButton(onClick = {
+                if (score.currentInnings == 1) {
+                    onUpdate(score.copy(type = "CRICKET", teamAOvers = incrementCricketOvers(score.teamAOvers)))
+                } else {
+                    onUpdate(score.copy(type = "CRICKET", teamBOvers = incrementCricketOvers(score.teamBOvers)))
+                }
+            }) { Text("+Ball") }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
-                onClick = { onUpdate(score.copy(teamAWickets = score.teamAWickets + 1)) },
+                onClick = {
+                    if (score.currentInnings == 1) {
+                        onUpdate(score.copy(type = "CRICKET", teamAWickets = (score.teamAWickets + 1).coerceAtMost(10)))
+                    } else {
+                        onUpdate(score.copy(type = "CRICKET", teamBWickets = (score.teamBWickets + 1).coerceAtMost(10)))
+                    }
+                },
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-            ) { Text("WKT $nameA") }
-            Button(
-                onClick = { onUpdate(score.copy(teamBWickets = score.teamBWickets + 1)) },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-            ) { Text("WKT $nameB") }
+            ) { Text("Wicket ($battingTeamName)") }
+            OutlinedButton(onClick = {
+                val nextInnings = if (score.currentInnings == 1) 2 else 1
+                onUpdate(score.copy(type = "CRICKET", currentInnings = nextInnings))
+            }) { Text("Switch Innings") }
         }
     }
 }

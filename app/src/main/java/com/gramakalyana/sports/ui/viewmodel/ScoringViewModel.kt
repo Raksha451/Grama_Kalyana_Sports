@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gramakalyana.sports.data.model.*
 import com.gramakalyana.sports.data.repository.SportsRepository
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -24,38 +25,51 @@ class ScoringViewModel(private val repository: SportsRepository = SportsReposito
     private val _tournament = MutableStateFlow<Tournament?>(null)
     val tournament: StateFlow<Tournament?> = _tournament
 
+    private var matchJob: Job? = null
+    private var teamAJob: Job? = null
+    private var teamBJob: Job? = null
+    private var tournamentJob: Job? = null
+    private var playersJob: Job? = null
+
+    private var loadedTeamAId: String? = null
+    private var loadedTeamBId: String? = null
+    private var loadedTournamentId: String? = null
+
     fun loadMatch(matchId: String) {
-        viewModelScope.launch {
+        matchJob?.cancel()
+        matchJob = viewModelScope.launch {
             repository.observeMatch(matchId).collect { updatedMatch ->
                 _match.value = updatedMatch
                 updatedMatch?.let { m ->
-                    loadTeams(m.teamAId, m.teamBId)
-                    loadTournament(m.tournamentId)
+                    if (m.teamAId != loadedTeamAId && m.teamAId.isNotBlank()) {
+                        loadedTeamAId = m.teamAId
+                        teamAJob?.cancel()
+                        teamAJob = viewModelScope.launch {
+                            repository.getTeam(m.teamAId).collect { _teamA.value = it }
+                        }
+                    }
+                    if (m.teamBId != loadedTeamBId && m.teamBId.isNotBlank()) {
+                        loadedTeamBId = m.teamBId
+                        teamBJob?.cancel()
+                        teamBJob = viewModelScope.launch {
+                            repository.getTeam(m.teamBId).collect { _teamB.value = it }
+                        }
+                    }
+                    if (m.tournamentId != loadedTournamentId && m.tournamentId.isNotBlank()) {
+                        loadedTournamentId = m.tournamentId
+                        tournamentJob?.cancel()
+                        tournamentJob = viewModelScope.launch {
+                            repository.getTournament(m.tournamentId).collect { _tournament.value = it }
+                        }
+                    }
                 }
             }
         }
-        loadAllPlayers()
-    }
-
-    private fun loadTeams(idA: String, idB: String) {
-        viewModelScope.launch {
-            repository.getTeam(idA).collect { _teamA.value = it }
-        }
-        viewModelScope.launch {
-            repository.getTeam(idB).collect { _teamB.value = it }
-        }
-    }
-
-    private fun loadTournament(tournamentId: String) {
-        viewModelScope.launch {
-            repository.getTournament(tournamentId).collect { _tournament.value = it }
-        }
-    }
-
-    private fun loadAllPlayers() {
-        viewModelScope.launch {
-            repository.getAllPlayers().collect {
-                _players.value = it
+        if (playersJob == null || playersJob?.isActive != true) {
+            playersJob = viewModelScope.launch {
+                repository.getAllPlayers().collect {
+                    _players.value = it
+                }
             }
         }
     }
@@ -70,7 +84,6 @@ class ScoringViewModel(private val repository: SportsRepository = SportsReposito
     fun updateScore(matchId: String, newScore: Score) {
         viewModelScope.launch {
             repository.updateMatchScore(matchId, newScore)
-            // Ensure status is LIVE when updating scores
             if (_match.value?.status != MatchStatus.LIVE) {
                 repository.updateMatchStatus(matchId, MatchStatus.LIVE)
             }

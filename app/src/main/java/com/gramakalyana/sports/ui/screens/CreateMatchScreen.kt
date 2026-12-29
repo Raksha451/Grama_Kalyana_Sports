@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CalendarToday
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -17,8 +16,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gramakalyana.sports.data.model.Match
 import com.gramakalyana.sports.data.model.MatchStatus
+import com.gramakalyana.sports.data.model.Score
 import com.gramakalyana.sports.ui.viewmodel.MatchesViewModel
 import com.gramakalyana.sports.ui.viewmodel.TeamsViewModel
+import com.gramakalyana.sports.ui.viewmodel.TournamentViewModel
 import java.text.SimpleDateFormat
 import java.util.*
 
@@ -29,15 +30,19 @@ fun CreateMatchScreen(
     onBack: () -> Unit,
     onMatchCreated: () -> Unit,
     matchesViewModel: MatchesViewModel = viewModel(),
-    teamsViewModel: TeamsViewModel = viewModel()
+    teamsViewModel: TeamsViewModel = viewModel(),
+    tournamentViewModel: TournamentViewModel = viewModel()
 ) {
     val teams by teamsViewModel.teams.collectAsState()
+    val tournaments by tournamentViewModel.tournaments.collectAsState()
+    val sportType = tournaments.find { it.id == tournamentId }?.sportType?.name ?: "KABADDI"
+
     var teamAId by remember { mutableStateOf("") }
     var teamBId by remember { mutableStateOf("") }
     var matchDate by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    
+
     val context = LocalContext.current
-    val calendar = Calendar.getInstance()
+    val calendar = remember { Calendar.getInstance() }
 
     LaunchedEffect(tournamentId) {
         teamsViewModel.loadTeams(tournamentId)
@@ -81,10 +86,11 @@ fun CreateMatchScreen(
             Spacer(modifier = Modifier.height(8.dp))
 
             Text("Date & Time", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
-            
+
             val sdf = SimpleDateFormat("EEE, MMM dd, yyyy - hh:mm a", Locale.getDefault())
             OutlinedButton(
                 onClick = {
+                    calendar.timeInMillis = matchDate
                     DatePickerDialog(context, { _, y, m, d ->
                         calendar.set(y, m, d)
                         TimePickerDialog(context, { _, hh, mm ->
@@ -111,7 +117,8 @@ fun CreateMatchScreen(
                             teamAId = teamAId,
                             teamBId = teamBId,
                             startTime = matchDate,
-                            status = MatchStatus.SCHEDULED
+                            status = MatchStatus.SCHEDULED,
+                            score = Score(type = sportType)
                         )
                         matchesViewModel.createMatch(newMatch)
                         onMatchCreated()

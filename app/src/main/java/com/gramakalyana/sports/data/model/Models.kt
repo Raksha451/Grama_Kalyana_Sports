@@ -23,6 +23,7 @@ data class Tournament(
 data class Team(
     val id: String = UUID.randomUUID().toString(),
     val name: String = "",
+    val villageName: String = "",
     val logoUrl: String? = null,
     val players: List<String> = emptyList(),
     val tournamentId: String = ""

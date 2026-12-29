@@ -18,8 +18,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gramakalyana.sports.data.model.Match
+import com.gramakalyana.sports.data.model.MatchStatus
 import com.gramakalyana.sports.data.model.Player
 import com.gramakalyana.sports.data.model.Score
+import com.gramakalyana.sports.data.model.Team
 import com.gramakalyana.sports.data.model.Tournament
 import com.gramakalyana.sports.ui.viewmodel.FanViewModel
 
@@ -29,6 +31,7 @@ fun FanDashboardScreen(
     onAdminLogin: () -> Unit,
     onMatchSelected: (String) -> Unit,
     onTournamentSelected: (String) -> Unit,
+    onPlayerSelected: (String) -> Unit = {},
     viewModel: FanViewModel = viewModel()
 ) {
     var selectedTab by remember { mutableStateOf(0) }
@@ -36,6 +39,7 @@ fun FanDashboardScreen(
 
     val liveMatches by viewModel.liveMatches.collectAsState()
     val tournaments by viewModel.tournaments.collectAsState()
+    val teams by viewModel.teams.collectAsState()
     val players by viewModel.players.collectAsState()
 
     Scaffold(
@@ -81,27 +85,27 @@ fun FanDashboardScreen(
                     Tab(
                         selected = selectedTab == index,
                         onClick = { selectedTab = index },
-                        text = { 
+                        text = {
                             Text(
-                                title, 
+                                title,
                                 color = if (selectedTab == index) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onPrimary
-                            ) 
+                            )
                         }
                     )
                 }
             }
 
             when (selectedTab) {
-                0 -> LiveMatchesTab(liveMatches, onMatchSelected)
+                0 -> LiveMatchesTab(liveMatches, teams, onMatchSelected)
                 1 -> PublicTournamentsTab(tournaments, onTournamentSelected)
-                2 -> PublicPlayersTab(players)
+                2 -> PublicPlayersTab(players, onPlayerSelected)
             }
         }
     }
 }
 
 @Composable
-fun LiveMatchesTab(matches: List<Match>, onMatchSelected: (String) -> Unit) {
+fun LiveMatchesTab(matches: List<Match>, teams: List<Team>, onMatchSelected: (String) -> Unit) {
     LazyColumn(modifier = Modifier.fillMaxSize()) {
         item {
             Box(
@@ -111,18 +115,18 @@ fun LiveMatchesTab(matches: List<Match>, onMatchSelected: (String) -> Unit) {
                     .padding(16.dp)
             ) {
                 Text(
-                    "Live Now",
+                    "Matches",
                     color = MaterialTheme.colorScheme.onPrimaryContainer,
                     fontWeight = FontWeight.Bold,
                     fontSize = 18.sp
                 )
             }
         }
-        
+
         if (matches.isEmpty()) {
             item {
                 Box(modifier = Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
-                    Text("No live matches at the moment", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("No matches available at the moment", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         } else {
@@ -135,7 +139,9 @@ fun LiveMatchesTab(matches: List<Match>, onMatchSelected: (String) -> Unit) {
                     "SOCCER" -> "${s.teamAGoals} - ${s.teamBGoals}"
                     else -> "0 - 0"
                 }
-                LiveMatchCard("Team A", "Team B", scoreText, s.type) { onMatchSelected(match.id) }
+                val teamAName = teams.find { it.id == match.teamAId }?.name ?: "Team A"
+                val teamBName = teams.find { it.id == match.teamBId }?.name ?: "Team B"
+                LiveMatchCard(teamAName, teamBName, scoreText, s.type, match.status) { onMatchSelected(match.id) }
             }
         }
     }
@@ -169,7 +175,7 @@ fun PublicTournamentsTab(tournaments: List<Tournament>, onTournamentSelected: (S
 }
 
 @Composable
-fun PublicPlayersTab(players: List<Player>) {
+fun PublicPlayersTab(players: List<Player>, onPlayerSelected: (String) -> Unit = {}) {
     LazyColumn(modifier = Modifier.fillMaxSize().padding(16.dp)) {
         if (players.isEmpty()) {
             item {
@@ -178,18 +184,19 @@ fun PublicPlayersTab(players: List<Player>) {
         } else {
             items(players) { player ->
                 ListItem(
+                    modifier = Modifier.clickable { onPlayerSelected(player.id) },
                     headlineContent = { Text(player.name, fontWeight = FontWeight.Bold) },
-                    supportingContent = { Text("${player.position ?: "Player"} | ${player.careerPoints} Career Points") },
-                    leadingContent = { 
+                    supportingContent = { Text("${player.position?.ifBlank { "Player" } ?: "Player"} | ${player.careerPoints} Career Points") },
+                    leadingContent = {
                         Icon(
-                            Icons.Default.Person, 
+                            Icons.Default.Person,
                             contentDescription = null,
                             tint = MaterialTheme.colorScheme.primary
-                        ) 
+                        )
                     },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 )
-                Divider(color = MaterialTheme.colorScheme.outlineVariant)
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             }
         }
     }
@@ -197,7 +204,14 @@ fun PublicPlayersTab(players: List<Player>) {
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LiveMatchCard(teamA: String, teamB: String, score: String, sport: String, onClick: () -> Unit) {
+fun LiveMatchCard(
+    teamA: String,
+    teamB: String,
+    score: String,
+    sport: String,
+    status: MatchStatus = MatchStatus.LIVE,
+    onClick: () -> Unit
+) {
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -210,24 +224,29 @@ fun LiveMatchCard(teamA: String, teamB: String, score: String, sport: String, on
             modifier = Modifier.padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Text(sport, fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
+            Text("$sport • ${status.name}", fontSize = 14.sp, color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold)
             Spacer(modifier = Modifier.height(8.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(teamA, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-                Text(score, fontSize = 24.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
-                Text(teamB, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text(teamA, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f))
+                Text(score, fontSize = 22.sp, fontWeight = FontWeight.Black, color = MaterialTheme.colorScheme.primary)
+                Text(teamB, fontWeight = FontWeight.Bold, fontSize = 16.sp, modifier = Modifier.weight(1f), textAlign = androidx.compose.ui.text.style.TextAlign.End)
             }
             Spacer(modifier = Modifier.height(8.dp))
-            LinearProgressIndicator(
-                modifier = Modifier.fillMaxWidth(),
-                color = MaterialTheme.colorScheme.secondary,
-                trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
-            )
-            Text("Updating live...", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            if (status == MatchStatus.LIVE) {
+                LinearProgressIndicator(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = MaterialTheme.colorScheme.secondary,
+                    trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                )
+                Text("Updating live...", fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            } else {
+                val label = if (status == MatchStatus.COMPLETED) "Match completed" else "Scheduled"
+                Text(label, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp), color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
 }

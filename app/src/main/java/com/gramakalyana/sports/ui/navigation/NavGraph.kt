@@ -10,6 +10,7 @@ import com.gramakalyana.sports.ui.screens.*
 
 sealed class Screen(val route: String) {
     object Splash : Screen("splash")
+    object LanguageSelection : Screen("language_selection")
     object RoleSelection : Screen("role_selection")
     object Login : Screen("login/{role}") {
         fun createRoute(role: String) = "login/$role"
@@ -60,10 +61,19 @@ fun AppNavGraph(navController: NavHostController) {
     ) {
         composable(Screen.Splash.route) {
             SplashScreen(onNext = {
-                navController.navigate(Screen.RoleSelection.route) {
+                navController.navigate(Screen.LanguageSelection.route) {
                     popUpTo(Screen.Splash.route) { inclusive = true }
                 }
             })
+        }
+        composable(Screen.LanguageSelection.route) {
+            LanguageSelectionScreen(
+                onLanguageSelected = { _ ->
+                    navController.navigate(Screen.RoleSelection.route) {
+                        popUpTo(Screen.LanguageSelection.route) { inclusive = true }
+                    }
+                }
+            )
         }
         composable(Screen.RoleSelection.route) {
             RoleSelectionScreen(
@@ -82,6 +92,7 @@ fun AppNavGraph(navController: NavHostController) {
         ) { backStackEntry ->
             val role = backStackEntry.arguments?.getString("role") ?: "scorer"
             LoginScreen(
+                role = role,
                 onLoginSuccess = {
                     navController.navigate(Screen.MainDashboard.createRoute(role)) {
                         popUpTo(Screen.RoleSelection.route) { inclusive = true }
@@ -107,7 +118,7 @@ fun AppNavGraph(navController: NavHostController) {
                 },
                 onLogout = {
                     navController.navigate(Screen.RoleSelection.route) {
-                        popUpTo(Screen.RoleSelection.route) { inclusive = true }
+                        popUpTo(0) { inclusive = true }
                     }
                 }
             )
@@ -152,7 +163,7 @@ fun AppNavGraph(navController: NavHostController) {
                 onBack = { navController.popBackStack() },
                 onFinish = { id ->
                     navController.navigate(Screen.MatchResult.createRoute(id)) {
-                        popUpTo(Screen.LiveScoring.createRoute(matchId, role)) { inclusive = true }
+                        popUpTo(Screen.LiveScoring.route) { inclusive = true }
                     }
                 }
             )
@@ -165,6 +176,9 @@ fun AppNavGraph(navController: NavHostController) {
                 },
                 onTournamentSelected = { tournamentId ->
                     navController.navigate(Screen.TournamentDetail.createRoute(tournamentId, "fan"))
+                },
+                onPlayerSelected = { playerId ->
+                    navController.navigate(Screen.PlayerProfile.createRoute(playerId))
                 }
             )
         }

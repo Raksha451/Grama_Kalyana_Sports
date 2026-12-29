@@ -107,20 +107,17 @@ fun CreateTournamentScreen(
 
             Button(
                 onClick = {
-                    if (currentUser != null) {
-                        val newTournament = Tournament(
-                            name = name,
-                            sportType = selectedSport,
-                            venue = venue,
-                            organizerId = currentUser.uid,
-                            startDate = System.currentTimeMillis()
-                        )
-                        viewModel.createTournament(newTournament)
-                        Toast.makeText(context, "Tournament Created Successfully!", Toast.LENGTH_SHORT).show()
-                        onTournamentCreated()
-                    } else {
-                        Toast.makeText(context, "Please login first", Toast.LENGTH_SHORT).show()
-                    }
+                    val organizer = currentUser?.uid ?: "admin_user"
+                    val newTournament = Tournament(
+                        name = name.trim(),
+                        sportType = selectedSport,
+                        venue = venue.trim(),
+                        organizerId = organizer,
+                        startDate = System.currentTimeMillis()
+                    )
+                    viewModel.createTournament(newTournament)
+                    Toast.makeText(context, "Tournament Created Successfully!", Toast.LENGTH_SHORT).show()
+                    onTournamentCreated()
                 },
                 modifier = Modifier.fillMaxWidth().height(56.dp),
                 enabled = name.isNotBlank() && venue.isNotBlank(),

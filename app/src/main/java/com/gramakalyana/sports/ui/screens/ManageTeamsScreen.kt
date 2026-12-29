@@ -15,7 +15,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gramakalyana.sports.data.model.Team
 import com.gramakalyana.sports.ui.viewmodel.TeamsViewModel
@@ -57,10 +56,10 @@ fun ManageTeamsScreen(
         floatingActionButton = {
             if (isAdmin) {
                 FloatingActionButton(
-                    onClick = { 
+                    onClick = {
                         teamName = ""
                         villageName = ""
-                        showAddDialog = true 
+                        showAddDialog = true
                     },
                     containerColor = MaterialTheme.colorScheme.secondary,
                     contentColor = MaterialTheme.colorScheme.onSecondary
@@ -95,10 +94,13 @@ fun ManageTeamsScreen(
                         ) {
                             ListItem(
                                 headlineContent = { Text(team.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
-                                supportingContent = { Text("Players: ${team.players.size}") },
+                                supportingContent = {
+                                    val villageText = if (team.villageName.isNotBlank()) "${team.villageName} • " else ""
+                                    Text("${villageText}Players: ${team.players.size}")
+                                },
                                 trailingContent = {
                                     if (isAdmin) {
-                                        IconButton(onClick = { /* Delete logic if repo supports it */ }) {
+                                        IconButton(onClick = { viewModel.deleteTeam(team.id) }) {
                                             Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.error)
                                         }
                                     }
@@ -143,10 +145,16 @@ fun ManageTeamsScreen(
                 },
                 confirmButton = {
                     Button(
-                        onClick = { 
+                        onClick = {
                             if (teamName.isNotBlank()) {
-                                viewModel.addTeam(Team(name = teamName, tournamentId = tournamentId))
-                                showAddDialog = false 
+                                viewModel.addTeam(
+                                    Team(
+                                        name = teamName.trim(),
+                                        villageName = villageName.trim(),
+                                        tournamentId = tournamentId
+                                    )
+                                )
+                                showAddDialog = false
                             }
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)

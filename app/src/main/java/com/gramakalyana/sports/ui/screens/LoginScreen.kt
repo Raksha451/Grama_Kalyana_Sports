@@ -23,17 +23,22 @@ import com.google.firebase.auth.FirebaseAuthInvalidCredentialsException
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LoginScreen(onLoginSuccess: () -> Unit, onBack: () -> Unit) {
+fun LoginScreen(
+    role: String = "scorer",
+    onLoginSuccess: () -> Unit,
+    onBack: () -> Unit
+) {
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isLoading by remember { mutableStateOf(false) }
     val context = LocalContext.current
     val auth = FirebaseAuth.getInstance()
+    val isAdminRole = role.equals("admin", ignoreCase = true)
 
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Scorer Access", fontWeight = FontWeight.Bold) },
+                title = { Text(if (isAdminRole) "Admin Access" else "Scorer Access", fontWeight = FontWeight.Bold) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
@@ -157,7 +162,7 @@ fun LoginScreen(onLoginSuccess: () -> Unit, onBack: () -> Unit) {
                         ),
                         elevation = ButtonDefaults.buttonElevation(defaultElevation = 4.dp)
                     ) {
-                        Text("LOGIN AS SCORER", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text(if (isAdminRole) "LOGIN AS ADMIN" else "LOGIN AS SCORER", fontSize = 16.sp, fontWeight = FontWeight.Bold)
                     }
 
                     Spacer(modifier = Modifier.height(12.dp))
