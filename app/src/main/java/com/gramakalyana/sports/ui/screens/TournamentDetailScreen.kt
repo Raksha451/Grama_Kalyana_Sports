@@ -22,6 +22,7 @@ import com.gramakalyana.sports.data.model.MatchStatus
 import com.gramakalyana.sports.data.model.Team
 import com.gramakalyana.sports.data.model.Tournament
 import com.gramakalyana.sports.ui.viewmodel.MatchesViewModel
+import com.gramakalyana.sports.ui.viewmodel.PlayersViewModel
 import com.gramakalyana.sports.ui.viewmodel.TeamsViewModel
 import com.gramakalyana.sports.ui.viewmodel.TournamentViewModel
 
@@ -37,6 +38,7 @@ fun TournamentDetailScreen(
     tournamentViewModel: TournamentViewModel = viewModel(),
     teamsViewModel: TeamsViewModel = viewModel(),
     matchesViewModel: MatchesViewModel = viewModel(),
+    playersViewModel: PlayersViewModel = viewModel(),
     isAdmin: Boolean = false
 ) {
     var selectedTab by remember { mutableStateOf(0) }
@@ -60,10 +62,12 @@ fun TournamentDetailScreen(
 
     val teams by teamsViewModel.teams.collectAsState()
     val matches by matchesViewModel.matches.collectAsState()
+    val allPlayers by playersViewModel.players.collectAsState()
 
     LaunchedEffect(tournamentId) {
         teamsViewModel.loadTeams(tournamentId)
         matchesViewModel.loadMatches(tournamentId)
+        playersViewModel.loadPlayers("global")
     }
 
     Scaffold(
@@ -81,7 +85,7 @@ fun TournamentDetailScreen(
                             if (currentUser != null) {
                                 auth.signOut()
                                 currentUser = null
-                                onBack()
+                                onAdminLogin()
                             } else {
                                 onAdminLogin()
                             }
@@ -149,7 +153,7 @@ fun TournamentDetailScreen(
                     matchesPlayed = matches.count { it.status == MatchStatus.COMPLETED },
                     totalMatches = matches.size
                 )
-                1 -> TournamentTeamsContent(teams, onManageTeams, onTeamSelected, isAdmin)
+                1 -> TournamentTeamsContent(teams, allPlayers, onManageTeams, onTeamSelected, isAdmin)
                 2 -> TournamentScheduleContent(onViewSchedule)
             }
         }
@@ -187,6 +191,7 @@ fun TournamentOverviewContent(
 @Composable
 fun TournamentTeamsContent(
     teams: List<Team>,
+    allPlayers: List<com.gramakalyana.sports.data.model.Player> = emptyList(),
     onManageTeams: () -> Unit,
     onTeamSelected: (String) -> Unit,
     isAdmin: Boolean
@@ -211,12 +216,13 @@ fun TournamentTeamsContent(
 
         LazyColumn {
             items(teams) { team ->
+                val playerCount = maxOf(team.players.size, allPlayers.count { it.teamId == team.id })
                 ListItem(
                     modifier = Modifier.clickable { onTeamSelected(team.id) },
                     headlineContent = { Text(team.name, fontWeight = FontWeight.Bold) },
                     supportingContent = {
                         val villagePart = if (team.villageName.isNotBlank()) "${team.villageName} • " else ""
-                        Text("$villagePart${team.players.size} Players")
+                        Text("$villagePart$playerCount Players")
                     },
                     trailingContent = { Text("View Players →", color = MaterialTheme.colorScheme.secondary, fontWeight = FontWeight.Bold) },
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent)

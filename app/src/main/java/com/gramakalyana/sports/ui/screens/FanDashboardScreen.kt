@@ -86,6 +86,7 @@ fun FanDashboardScreen(
                             if (currentUser != null) {
                                 auth.signOut()
                                 currentUser = null
+                                onAdminLogin()
                             } else {
                                 onAdminLogin()
                             }
@@ -195,7 +196,7 @@ fun LiveMatchesTab(matches: List<Match>, teams: List<Team>, onMatchSelected: (St
                 }
                 val teamAName = teams.find { it.id == match.teamAId }?.name ?: "Team A"
                 val teamBName = teams.find { it.id == match.teamBId }?.name ?: "Team B"
-                LiveMatchCard(teamAName, teamBName, scoreText, s.type, match.status) { onMatchSelected(match.id) }
+                LiveMatchCard(teamAName, teamBName, scoreText, s.type, match.status, match.startTime) { onMatchSelected(match.id) }
             }
         }
     }
@@ -264,6 +265,7 @@ fun LiveMatchCard(
     score: String,
     sport: String,
     status: MatchStatus = MatchStatus.LIVE,
+    startTime: Long = 0L,
     onClick: () -> Unit
 ) {
     Card(
@@ -325,7 +327,19 @@ fun LiveMatchCard(
                 trackColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
             )
             Spacer(modifier = Modifier.height(6.dp))
-            val label = if (status == MatchStatus.LIVE) "Updating live..." else if (status == MatchStatus.COMPLETED) "Match completed" else "Scheduled"
+            val label = when (status) {
+                MatchStatus.LIVE -> "Updating live..."
+                MatchStatus.COMPLETED -> "Match completed"
+                MatchStatus.SCHEDULED -> {
+                    if (startTime > 0L) {
+                        val sdf = SimpleDateFormat("MMM dd, yyyy • hh:mm a", Locale.getDefault())
+                        "Scheduled: ${sdf.format(Date(startTime))}"
+                    } else {
+                        "Scheduled"
+                    }
+                }
+                else -> "Scheduled"
+            }
             Text(
                 label,
                 fontSize = 12.sp,

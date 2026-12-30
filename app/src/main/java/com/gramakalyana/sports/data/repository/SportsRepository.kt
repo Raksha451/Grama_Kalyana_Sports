@@ -63,7 +63,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             teamAId = teamAId,
             teamBId = teamBId,
             status = matchStatus,
-            startTime = lastUpdated,
+            startTime = if (startTime > 0L) startTime else lastUpdated,
             score = scoreObj
         )
     }
@@ -97,7 +97,8 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             scoreB = sB,
             status = status.name,
             sportType = typeStr,
-            lastUpdated = startTime.takeIf { it > 0 } ?: System.currentTimeMillis()
+            startTime = startTime,
+            lastUpdated = System.currentTimeMillis()
         )
     }
 
@@ -484,6 +485,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 scoreB = 0,
                 status = match.status.name,
                 sportType = sportType,
+                startTime = match.startTime,
                 lastUpdated = System.currentTimeMillis()
             )
         )

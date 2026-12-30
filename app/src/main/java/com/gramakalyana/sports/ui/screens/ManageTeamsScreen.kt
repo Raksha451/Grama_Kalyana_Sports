@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.gramakalyana.sports.data.model.Team
+import com.gramakalyana.sports.ui.viewmodel.PlayersViewModel
 import com.gramakalyana.sports.ui.viewmodel.TeamsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -25,6 +26,7 @@ fun ManageTeamsScreen(
     tournamentId: String,
     onBack: () -> Unit,
     viewModel: TeamsViewModel = viewModel(),
+    playersViewModel: PlayersViewModel = viewModel(),
     isAdmin: Boolean = false
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
@@ -32,9 +34,11 @@ fun ManageTeamsScreen(
     var villageName by remember { mutableStateOf("") }
 
     val teams by viewModel.teams.collectAsState()
+    val allPlayers by playersViewModel.players.collectAsState()
 
     LaunchedEffect(tournamentId) {
         viewModel.loadTeams(tournamentId)
+        playersViewModel.loadPlayers("global")
     }
 
     Scaffold(
@@ -86,6 +90,7 @@ fun ManageTeamsScreen(
                         .padding(16.dp)
                 ) {
                     items(teams) { team ->
+                        val playerCount = maxOf(team.players.size, allPlayers.count { it.teamId == team.id })
                         Card(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -96,7 +101,7 @@ fun ManageTeamsScreen(
                                 headlineContent = { Text(team.name, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) },
                                 supportingContent = {
                                     val villageText = if (team.villageName.isNotBlank()) "${team.villageName} • " else ""
-                                    Text("${villageText}Players: ${team.players.size}")
+                                    Text("${villageText}Players: $playerCount")
                                 },
                                 trailingContent = {
                                     if (isAdmin) {

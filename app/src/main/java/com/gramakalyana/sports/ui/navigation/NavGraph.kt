@@ -171,7 +171,11 @@ fun AppNavGraph(navController: NavHostController) {
         }
         composable(Screen.FanDashboard.route) {
             FanDashboardScreen(
-                onAdminLogin = { navController.navigate(Screen.RoleSelection.route) },
+                onAdminLogin = {
+                    navController.navigate(Screen.RoleSelection.route) {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
                 onMatchSelected = { matchId ->
                     navController.navigate(Screen.MatchDetail.createRoute(matchId))
                 },

@@ -75,18 +75,31 @@ class ScoringViewModel(private val repository: SportsRepository = SportsReposito
     }
 
     fun startMatch(matchId: String, sportType: String) {
+        val current = _match.value
+        val initialScore = current?.score ?: Score(type = sportType)
+        if (current != null) {
+            _match.value = current.copy(
+                status = MatchStatus.LIVE,
+                score = initialScore
+            )
+        }
         viewModelScope.launch {
-            repository.updateMatchScore(matchId, Score(type = sportType))
+            repository.updateMatchScore(matchId, initialScore)
             repository.updateMatchStatus(matchId, MatchStatus.LIVE)
         }
     }
 
     fun updateScore(matchId: String, newScore: Score) {
+        val current = _match.value
+        if (current != null) {
+            _match.value = current.copy(
+                status = MatchStatus.LIVE,
+                score = newScore
+            )
+        }
         viewModelScope.launch {
             repository.updateMatchScore(matchId, newScore)
-            if (_match.value?.status != MatchStatus.LIVE) {
-                repository.updateMatchStatus(matchId, MatchStatus.LIVE)
-            }
+            repository.updateMatchStatus(matchId, MatchStatus.LIVE)
         }
     }
 

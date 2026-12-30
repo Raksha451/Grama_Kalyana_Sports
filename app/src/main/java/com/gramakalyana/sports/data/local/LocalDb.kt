@@ -22,7 +22,8 @@ data class MatchEntity(
     val scoreB: Int,
     val status: String,
     val sportType: String,
-    val lastUpdated: Long
+    val startTime: Long = 0L,
+    val lastUpdated: Long = 0L
 )
 
 @Entity(tableName = "teams")
@@ -100,7 +101,7 @@ interface PlayerDao {
     suspend fun insertPlayer(player: PlayerEntity)
 }
 
-@Database(entities = [TournamentEntity::class, MatchEntity::class, TeamEntity::class, PlayerEntity::class], version = 3)
+@Database(entities = [TournamentEntity::class, MatchEntity::class, TeamEntity::class, PlayerEntity::class], version = 4)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tournamentDao(): TournamentDao
     abstract fun matchDao(): MatchDao
