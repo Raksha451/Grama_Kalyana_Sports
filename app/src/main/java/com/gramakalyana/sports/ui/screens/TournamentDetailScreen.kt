@@ -17,6 +17,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
+import com.google.firebase.auth.FirebaseAuth
 import com.gramakalyana.sports.data.model.MatchStatus
 import com.gramakalyana.sports.data.model.Team
 import com.gramakalyana.sports.data.model.Tournament
@@ -32,6 +33,7 @@ fun TournamentDetailScreen(
     onManageTeams: () -> Unit,
     onTeamSelected: (String) -> Unit,
     onViewSchedule: () -> Unit,
+    onAdminLogin: () -> Unit = {},
     tournamentViewModel: TournamentViewModel = viewModel(),
     teamsViewModel: TeamsViewModel = viewModel(),
     matchesViewModel: MatchesViewModel = viewModel(),
@@ -39,6 +41,19 @@ fun TournamentDetailScreen(
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     val tabs = listOf("Overview", "Teams", "Schedule")
+
+    val auth = remember { FirebaseAuth.getInstance() }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose {
+            auth.removeAuthStateListener(listener)
+        }
+    }
 
     val tournaments by tournamentViewModel.tournaments.collectAsState()
     val tournament = tournaments.find { it.id == tournamentId }
@@ -60,6 +75,29 @@ fun TournamentDetailScreen(
                         Icon(Icons.Default.ArrowBack, contentDescription = "Back")
                     }
                 },
+                actions = {
+                    Button(
+                        onClick = {
+                            if (currentUser != null) {
+                                auth.signOut()
+                                currentUser = null
+                                onBack()
+                            } else {
+                                onAdminLogin()
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
+                    ) {
+                        Text(
+                            text = if (currentUser != null) "Logout" else "Scorer Login",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = MaterialTheme.colorScheme.primary,
                     titleContentColor = MaterialTheme.colorScheme.onPrimary,
@@ -79,10 +117,13 @@ fun TournamentDetailScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 indicator = { tabPositions ->
-                    TabRowDefaults.Indicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                    if (selectedTab < tabPositions.size) {
+                        TabRowDefaults.Indicator(
+                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            height = 3.dp,
+                            color = Color.White
+                        )
+                    }
                 }
             ) {
                 tabs.forEachIndexed { index, title ->
@@ -92,7 +133,9 @@ fun TournamentDetailScreen(
                         text = {
                             Text(
                                 title,
-                                color = if (selectedTab == index) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onPrimary
+                                color = if (selectedTab == index) Color.White else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                                fontWeight = if (selectedTab == index) FontWeight.Black else FontWeight.Bold,
+                                fontSize = 14.sp
                             )
                         }
                     )

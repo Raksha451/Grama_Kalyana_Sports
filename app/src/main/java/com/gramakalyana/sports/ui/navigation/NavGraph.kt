@@ -146,7 +146,8 @@ fun AppNavGraph(navController: NavHostController) {
                     navController.navigate(Screen.ManagePlayers.createRoute(teamId, role))
                 },
                 onViewSchedule = { navController.navigate(Screen.MatchSchedule.createRoute(tournamentId, role)) },
-                isAdmin = role == "admin"
+                onAdminLogin = { navController.navigate(Screen.RoleSelection.route) },
+                isAdmin = role == "admin" || role == "scorer"
             )
         }
         composable(

@@ -25,6 +25,8 @@ import com.gramakalyana.sports.data.model.Team
 import com.gramakalyana.sports.data.model.Tournament
 import com.gramakalyana.sports.ui.viewmodel.FanViewModel
 
+import com.google.firebase.auth.FirebaseAuth
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun FanDashboardScreen(
@@ -35,12 +37,25 @@ fun FanDashboardScreen(
     viewModel: FanViewModel = viewModel()
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    val tabs = listOf("LIVE", "TOURNAMENTS", "PLAYERS")
+    val tabs = listOf("MATCHES", "TOURNAMENTS", "PLAYERS")
 
     val liveMatches by viewModel.liveMatches.collectAsState()
     val tournaments by viewModel.tournaments.collectAsState()
     val teams by viewModel.teams.collectAsState()
     val players by viewModel.players.collectAsState()
+
+    val auth = remember { FirebaseAuth.getInstance() }
+    var currentUser by remember { mutableStateOf(auth.currentUser) }
+
+    DisposableEffect(auth) {
+        val listener = FirebaseAuth.AuthStateListener { firebaseAuth ->
+            currentUser = firebaseAuth.currentUser
+        }
+        auth.addAuthStateListener(listener)
+        onDispose {
+            auth.removeAuthStateListener(listener)
+        }
+    }
 
     Scaffold(
         topBar = {
@@ -48,13 +63,24 @@ fun FanDashboardScreen(
                 title = { Text("Grama Kalyana", fontWeight = FontWeight.Black) },
                 actions = {
                     Button(
-                        onClick = onAdminLogin,
+                        onClick = {
+                            if (currentUser != null) {
+                                auth.signOut()
+                                currentUser = null
+                            } else {
+                                onAdminLogin()
+                            }
+                        },
                         colors = ButtonDefaults.buttonColors(
-                            containerColor = MaterialTheme.colorScheme.secondary,
-                            contentColor = MaterialTheme.colorScheme.onSecondary
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     ) {
-                        Text("Scorer Login", fontSize = 12.sp)
+                        Text(
+                            text = if (currentUser != null) "Logout" else "Scorer Login",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     }
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
@@ -75,10 +101,13 @@ fun FanDashboardScreen(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
                 indicator = { tabPositions ->
-                    TabRowDefaults.Indicator(
-                        Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
-                        color = MaterialTheme.colorScheme.secondary
-                    )
+                    if (selectedTab < tabPositions.size) {
+                        TabRowDefaults.Indicator(
+                            Modifier.tabIndicatorOffset(tabPositions[selectedTab]),
+                            height = 3.dp,
+                            color = Color.White
+                        )
+                    }
                 }
             ) {
                 tabs.forEachIndexed { index, title ->
@@ -88,7 +117,9 @@ fun FanDashboardScreen(
                         text = {
                             Text(
                                 title,
-                                color = if (selectedTab == index) MaterialTheme.colorScheme.secondary else MaterialTheme.colorScheme.onPrimary
+                                color = if (selectedTab == index) Color.White else MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.75f),
+                                fontWeight = if (selectedTab == index) FontWeight.Black else FontWeight.Bold,
+                                fontSize = 14.sp
                             )
                         }
                     )
