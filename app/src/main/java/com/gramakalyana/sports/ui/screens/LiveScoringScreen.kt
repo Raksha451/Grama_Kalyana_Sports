@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.PlayArrow
@@ -334,42 +335,70 @@ private fun incrementCricketOvers(currentOvers: Float): Float {
 
 @Composable
 fun CricketControls(score: Score, nameA: String, nameB: String, onUpdate: (Score) -> Unit) {
-    val battingTeamName = if (score.currentInnings == 1) nameA else nameB
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text("Innings ${score.currentInnings}: $battingTeamName Batting", fontWeight = FontWeight.Bold)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(1, 4, 6).forEach { runs ->
-                Button(onClick = {
-                    if (score.currentInnings == 1) {
-                        onUpdate(score.copy(type = "CRICKET", teamARuns = score.teamARuns + runs))
-                    } else {
-                        onUpdate(score.copy(type = "CRICKET", teamBRuns = score.teamBRuns + runs))
-                    }
-                }) { Text("+$runs") }
+    var innings by remember { mutableIntStateOf(score.currentInnings) }
+    val battingTeamName = if (innings % 2 != 0) nameA else nameB
+
+    Column(
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text("Innings: $innings", fontWeight = FontWeight.Bold, fontSize = 18.sp, color = MaterialTheme.colorScheme.onSurface)
+            Spacer(modifier = Modifier.width(12.dp))
+            IconButton(onClick = { innings++; onUpdate(score.copy(type = "CRICKET", currentInnings = innings)) }) {
+                Text("+", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
             }
-            OutlinedButton(onClick = {
-                if (score.currentInnings == 1) {
-                    onUpdate(score.copy(type = "CRICKET", teamAOvers = incrementCricketOvers(score.teamAOvers)))
-                } else {
-                    onUpdate(score.copy(type = "CRICKET", teamBOvers = incrementCricketOvers(score.teamBOvers)))
-                }
-            }) { Text("+Ball") }
+            IconButton(onClick = { if (innings > 1) { innings--; onUpdate(score.copy(type = "CRICKET", currentInnings = innings)) } }) {
+                Text("—", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary)
+            }
         }
+
+        Text("Batting: $battingTeamName", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary, fontSize = 16.sp)
+
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
                 onClick = {
-                    if (score.currentInnings == 1) {
-                        onUpdate(score.copy(type = "CRICKET", teamAWickets = (score.teamAWickets + 1).coerceAtMost(10)))
-                    } else {
-                        onUpdate(score.copy(type = "CRICKET", teamBWickets = (score.teamBWickets + 1).coerceAtMost(10)))
-                    }
+                    if (innings % 2 != 0) onUpdate(score.copy(type = "CRICKET", teamARuns = score.teamARuns + 1))
+                    else onUpdate(score.copy(type = "CRICKET", teamBRuns = score.teamBRuns + 1))
                 },
-                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-            ) { Text("Wicket ($battingTeamName)") }
-            OutlinedButton(onClick = {
-                val nextInnings = if (score.currentInnings == 1) 2 else 1
-                onUpdate(score.copy(type = "CRICKET", currentInnings = nextInnings))
-            }) { Text("Switch Innings") }
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) { Text("1 Run", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
+
+            Button(
+                onClick = {
+                    if (innings % 2 != 0) onUpdate(score.copy(type = "CRICKET", teamARuns = score.teamARuns + 4))
+                    else onUpdate(score.copy(type = "CRICKET", teamBRuns = score.teamBRuns + 4))
+                },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) { Text("4 Runs", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
+
+            Button(
+                onClick = {
+                    if (innings % 2 != 0) onUpdate(score.copy(type = "CRICKET", teamARuns = score.teamARuns + 6))
+                    else onUpdate(score.copy(type = "CRICKET", teamBRuns = score.teamBRuns + 6))
+                },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) { Text("6 Runs", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Button(
+                onClick = { onUpdate(score.copy(type = "CRICKET", teamAWickets = (score.teamAWickets + 1).coerceAtMost(10))) },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) { Text("WKT $nameA", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
+
+            Button(
+                onClick = { onUpdate(score.copy(type = "CRICKET", teamBWickets = (score.teamBWickets + 1).coerceAtMost(10))) },
+                shape = RoundedCornerShape(20.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary)
+            ) { Text("WKT $nameB", fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimary) }
         }
     }
 }
