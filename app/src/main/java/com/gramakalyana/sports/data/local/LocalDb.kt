@@ -99,6 +99,9 @@ interface PlayerDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPlayer(player: PlayerEntity)
+
+    @Query("DELETE FROM players WHERE id = :playerId")
+    suspend fun deletePlayer(playerId: String)
 }
 
 @Database(entities = [TournamentEntity::class, MatchEntity::class, TeamEntity::class, PlayerEntity::class], version = 4)

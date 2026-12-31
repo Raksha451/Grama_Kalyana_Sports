@@ -34,4 +34,16 @@ class PlayersViewModel(private val repository: SportsRepository = SportsReposito
             repository.addPlayer(player, teamId)
         }
     }
+
+    fun updatePlayer(player: Player) {
+        viewModelScope.launch {
+            repository.updatePlayer(player)
+        }
+    }
+
+    fun deletePlayer(playerId: String) {
+        viewModelScope.launch {
+            repository.deletePlayer(playerId)
+        }
+    }
 }

@@ -432,6 +432,34 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         }
     }
 
+    suspend fun updatePlayer(player: Player) = withContext(Dispatchers.IO) {
+        localDb.playerDao().insertPlayer(
+            PlayerEntity(
+                id = player.id,
+                name = player.name,
+                teamId = player.teamId,
+                jerseyNumber = player.jerseyNumber?.toString() ?: "",
+                position = player.position ?: "",
+                role = ""
+            )
+        )
+
+        try {
+            database.child("players").child(player.id).setValue(player)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
+    suspend fun deletePlayer(playerId: String) = withContext(Dispatchers.IO) {
+        localDb.playerDao().deletePlayer(playerId)
+        try {
+            database.child("players").child(playerId).removeValue()
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     fun getPlayers(teamId: String): Flow<List<Player>> = callbackFlow {
         launch(Dispatchers.IO) {
             val initialLocal = if (teamId == "global") {
