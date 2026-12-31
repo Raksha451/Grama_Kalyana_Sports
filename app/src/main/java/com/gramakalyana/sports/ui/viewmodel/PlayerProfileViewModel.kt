@@ -61,4 +61,15 @@ class PlayerProfileViewModel(private val repository: SportsRepository = SportsRe
             }
         }
     }
+
+    fun updatePlayerStats(
+        playerId: String,
+        careerPoints: Int,
+        momCount: Int,
+        stats: Map<String, Int>
+    ) {
+        viewModelScope.launch {
+            repository.updatePlayerStats(playerId, careerPoints, momCount, stats)
+        }
+    }
 }

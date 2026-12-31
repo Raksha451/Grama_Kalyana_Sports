@@ -467,6 +467,22 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         }
     }
 
+    suspend fun updatePlayerStats(
+        playerId: String,
+        careerPoints: Int,
+        momCount: Int,
+        stats: Map<String, Int>
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val playerRef = database.child("players").child(playerId)
+            playerRef.child("careerPoints").setValue(careerPoints)
+            playerRef.child("momCount").setValue(momCount)
+            playerRef.child("stats").setValue(stats)
+        } catch (e: Exception) {
+            e.printStackTrace()
+        }
+    }
+
     // Match & Scoring Methods
     suspend fun createMatch(match: Match) = withContext(Dispatchers.IO) {
         val sportType = match.score?.type ?: "KABADDI"
