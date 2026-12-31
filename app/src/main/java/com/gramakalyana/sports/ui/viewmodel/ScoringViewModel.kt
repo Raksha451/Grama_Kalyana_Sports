@@ -67,8 +67,20 @@ class ScoringViewModel(private val repository: SportsRepository = SportsReposito
         }
         if (playersJob == null || playersJob?.isActive != true) {
             playersJob = viewModelScope.launch {
-                repository.getAllPlayers().collect {
-                    _players.value = it
+                repository.getAllPlayers().collect { updatedList ->
+                    if (_players.value.isEmpty()) {
+                        _players.value = updatedList
+                    } else {
+                        val currentMap = _players.value.associateBy { it.id }
+                        _players.value = updatedList.map { remoteP ->
+                            val localP = currentMap[remoteP.id]
+                            if (localP != null && (localP.careerPoints > remoteP.careerPoints || localP.momCount > remoteP.momCount)) {
+                                localP
+                            } else {
+                                remoteP
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -104,12 +116,33 @@ class ScoringViewModel(private val repository: SportsRepository = SportsReposito
     }
 
     fun updateManOfTheMatch(matchId: String, playerId: String) {
+        _match.value = _match.value?.copy(manOfTheMatchId = playerId)
+        _players.value = _players.value.map { p ->
+            if (p.id == playerId) {
+                p.copy(momCount = p.momCount + 1)
+            } else {
+                p
+            }
+        }
         viewModelScope.launch {
             repository.updateManOfTheMatch(matchId, playerId)
         }
     }
 
     fun updatePlayerStat(playerId: String, statKey: String, increment: Int) {
+        _players.value = _players.value.map { p ->
+            if (p.id == playerId) {
+                val currentStats = p.stats.toMutableMap()
+                val currentVal = currentStats[statKey] ?: 0
+                val newVal = currentVal + increment
+                currentStats[statKey] = newVal
+                val isScoringStat = statKey in listOf("runs", "goals", "raid_points", "tackle_points", "points", "wickets", "attacks", "blocks")
+                val newPts = if (isScoringStat) (p.careerPoints + increment).coerceAtLeast(0) else p.careerPoints
+                p.copy(stats = currentStats, careerPoints = newPts)
+            } else {
+                p
+            }
+        }
         viewModelScope.launch {
             repository.incrementPlayerStat(playerId, statKey, increment)
         }

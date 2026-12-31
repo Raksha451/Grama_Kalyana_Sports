@@ -119,12 +119,40 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     private fun PlayerEntity.toDomain(): Player {
+        val statsMap = try {
+            if (statsJson.isNotBlank()) {
+                statsJson.split(";").associate {
+                    val parts = it.split(":")
+                    parts[0] to (parts.getOrNull(1)?.toIntOrNull() ?: 0)
+                }
+            } else emptyMap()
+        } catch (e: Exception) {
+            emptyMap()
+        }
         return Player(
             id = id,
             name = name,
             teamId = teamId,
             position = position.ifBlank { null },
-            jerseyNumber = jerseyNumber.toIntOrNull()
+            jerseyNumber = jerseyNumber.toIntOrNull(),
+            careerPoints = careerPoints,
+            momCount = momCount,
+            stats = statsMap
+        )
+    }
+
+    private fun Player.toEntity(): PlayerEntity {
+        val statsStr = stats.entries.joinToString(";") { "${it.key}:${it.value}" }
+        return PlayerEntity(
+            id = id,
+            name = name,
+            teamId = teamId,
+            jerseyNumber = jerseyNumber?.toString() ?: "",
+            position = position ?: "",
+            role = "",
+            careerPoints = careerPoints,
+            momCount = momCount,
+            statsJson = statsStr
         )
     }
 
@@ -184,7 +212,6 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
     // Tournament Methods
     suspend fun createTournament(tournament: Tournament) = withContext(Dispatchers.IO) {
-        // Always store locally first so local state updates immediately
         localDb.tournamentDao().insertTournament(
             TournamentEntity(
                 id = tournament.id,
@@ -196,7 +223,6 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             )
         )
 
-        // Sync with Firebase persistence using DTO for enum safety
         try {
             database.child("tournaments").child(tournament.id).setValue(tournament.toDto())
         } catch (e: Exception) {
@@ -413,17 +439,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     // Player Methods
     suspend fun addPlayer(player: Player, teamId: String) = withContext(Dispatchers.IO) {
         val playerWithTeam = player.copy(teamId = if (teamId == "global") "" else teamId)
-
-        localDb.playerDao().insertPlayer(
-            PlayerEntity(
-                id = player.id,
-                name = player.name,
-                teamId = playerWithTeam.teamId,
-                jerseyNumber = player.jerseyNumber?.toString() ?: "",
-                position = player.position ?: "",
-                role = ""
-            )
-        )
+        localDb.playerDao().insertPlayer(playerWithTeam.toEntity())
 
         try {
             database.child("players").child(player.id).setValue(playerWithTeam)
@@ -433,16 +449,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     suspend fun updatePlayer(player: Player) = withContext(Dispatchers.IO) {
-        localDb.playerDao().insertPlayer(
-            PlayerEntity(
-                id = player.id,
-                name = player.name,
-                teamId = player.teamId,
-                jerseyNumber = player.jerseyNumber?.toString() ?: "",
-                position = player.position ?: "",
-                role = ""
-            )
-        )
+        localDb.playerDao().insertPlayer(player.toEntity())
 
         try {
             database.child("players").child(player.id).setValue(player)
@@ -476,16 +483,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 val remoteList = snapshot.children.mapNotNull { it.getValue(Player::class.java) }
                 launch(Dispatchers.IO) {
                     remoteList.forEach { player ->
-                        localDb.playerDao().insertPlayer(
-                            PlayerEntity(
-                                id = player.id,
-                                name = player.name,
-                                teamId = player.teamId,
-                                jerseyNumber = player.jerseyNumber?.toString() ?: "",
-                                position = player.position ?: "",
-                                role = ""
-                            )
-                        )
+                        localDb.playerDao().insertPlayer(player.toEntity())
                     }
                     val combined = if (teamId == "global") {
                         localDb.playerDao().getAllPlayers().map { it.toDomain() }
@@ -521,16 +519,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 val player = snapshot.getValue(Player::class.java)
                 if (player != null) {
                     launch(Dispatchers.IO) {
-                        localDb.playerDao().insertPlayer(
-                            PlayerEntity(
-                                id = player.id,
-                                name = player.name,
-                                teamId = player.teamId,
-                                jerseyNumber = player.jerseyNumber?.toString() ?: "",
-                                position = player.position ?: "",
-                                role = ""
-                            )
-                        )
+                        localDb.playerDao().insertPlayer(player.toEntity())
                         trySend(player)
                     }
                 }
@@ -548,28 +537,40 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
     fun getAllPlayers(): Flow<List<Player>> = getPlayers("global")
 
-    suspend fun updatePlayerCareerPoints(playerId: String, pointsToAdd: Int) = withContext(Dispatchers.IO) {
-        try {
-            val playerRef = database.child("players").child(playerId).child("careerPoints")
-            val localPlayer = localDb.playerDao().getPlayerById(playerId)
-            if (localPlayer != null) {
-                playerRef.setValue(localPlayer.toDomain().careerPoints + pointsToAdd)
-            } else {
-                playerRef.setValue(pointsToAdd)
-            }
-        } catch (e: Exception) {
-            e.printStackTrace()
-        }
-    }
-
     suspend fun incrementPlayerStat(playerId: String, statKey: String, increment: Int = 1) = withContext(Dispatchers.IO) {
         try {
-            val statRef = database.child("players").child(playerId).child("stats").child(statKey)
-            statRef.setValue(increment)
+            val playerRef = database.child("players").child(playerId)
+            val localEntity = localDb.playerDao().getPlayerById(playerId)
+            val currentPlayer = localEntity?.toDomain()
 
-            if (statKey == "runs" || statKey == "goals" || statKey == "raid_points" || statKey == "points") {
-                updatePlayerCareerPoints(playerId, increment)
+            val currentStats = currentPlayer?.stats ?: emptyMap()
+            val currentStatVal = currentStats[statKey] ?: 0
+            val newStatVal = currentStatVal + increment
+            val updatedStats = currentStats.toMutableMap().apply { put(statKey, newStatVal) }
+
+            val currentCareerPts = currentPlayer?.careerPoints ?: 0
+            val isScoringStat = statKey in listOf("runs", "goals", "raid_points", "tackle_points", "points", "wickets", "attacks", "blocks")
+            val newCareerPts = if (isScoringStat) {
+                (currentCareerPts + increment).coerceAtLeast(0)
+            } else {
+                currentCareerPts
             }
+
+            val updatedPlayer = currentPlayer?.copy(
+                stats = updatedStats,
+                careerPoints = newCareerPts
+            ) ?: Player(
+                id = playerId,
+                stats = updatedStats,
+                careerPoints = newCareerPts
+            )
+
+            // Store locally in Room DB immediately so UI updates
+            localDb.playerDao().insertPlayer(updatedPlayer.toEntity())
+
+            // Sync to Firebase
+            playerRef.child("stats").setValue(updatedStats)
+            playerRef.child("careerPoints").setValue(newCareerPts)
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -582,6 +583,15 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         stats: Map<String, Int>
     ) = withContext(Dispatchers.IO) {
         try {
+            val localEntity = localDb.playerDao().getPlayerById(playerId)
+            val currentPlayer = localEntity?.toDomain() ?: Player(id = playerId)
+            val updatedPlayer = currentPlayer.copy(
+                careerPoints = careerPoints,
+                momCount = momCount,
+                stats = stats
+            )
+            localDb.playerDao().insertPlayer(updatedPlayer.toEntity())
+
             val playerRef = database.child("players").child(playerId)
             playerRef.child("careerPoints").setValue(careerPoints)
             playerRef.child("momCount").setValue(momCount)
@@ -658,6 +668,14 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         try {
             val matchRef = database.child("matches").child(matchId)
             matchRef.child("manOfTheMatchId").setValue(playerId)
+
+            val localEntity = localDb.playerDao().getPlayerById(playerId)
+            if (localEntity != null) {
+                val p = localEntity.toDomain()
+                val updated = p.copy(momCount = p.momCount + 1)
+                localDb.playerDao().insertPlayer(updated.toEntity())
+                database.child("players").child(playerId).child("momCount").setValue(updated.momCount)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }

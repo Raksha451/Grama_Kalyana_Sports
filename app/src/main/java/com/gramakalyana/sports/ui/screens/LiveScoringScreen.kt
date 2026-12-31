@@ -69,6 +69,11 @@ fun LiveScoringScreen(
             val nameA = teamA?.name ?: "Team A"
             val nameB = teamB?.name ?: "Team B"
 
+            val scoringPlayers = remember(players, currentMatch) {
+                val filtered = players.filter { it.teamId == currentMatch.teamAId || it.teamId == currentMatch.teamBId }
+                if (filtered.isNotEmpty()) filtered else players
+            }
+
             LazyColumn(
                 modifier = Modifier
                     .padding(padding)
@@ -115,7 +120,7 @@ fun LiveScoringScreen(
                     )
                 }
 
-                items(players.filter { it.teamId == currentMatch.teamAId || it.teamId == currentMatch.teamBId }) { player ->
+                items(scoringPlayers, key = { it.id }) { player ->
                     PlayerScoringRow(
                         player = player,
                         isMOM = currentMatch.manOfTheMatchId == player.id,

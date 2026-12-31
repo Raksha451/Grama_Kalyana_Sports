@@ -41,7 +41,10 @@ data class PlayerEntity(
     val teamId: String,
     val jerseyNumber: String,
     val position: String,
-    val role: String
+    val role: String,
+    val careerPoints: Int = 0,
+    val momCount: Int = 0,
+    val statsJson: String = ""
 )
 
 @Dao
@@ -104,7 +107,7 @@ interface PlayerDao {
     suspend fun deletePlayer(playerId: String)
 }
 
-@Database(entities = [TournamentEntity::class, MatchEntity::class, TeamEntity::class, PlayerEntity::class], version = 4)
+@Database(entities = [TournamentEntity::class, MatchEntity::class, TeamEntity::class, PlayerEntity::class], version = 5)
 abstract class AppDatabase : RoomDatabase() {
     abstract fun tournamentDao(): TournamentDao
     abstract fun matchDao(): MatchDao
