@@ -8,11 +8,12 @@ import com.google.firebase.database.ValueEventListener
 import com.gramakalyana.sports.GramaKalyanaApplication
 import com.gramakalyana.sports.data.local.*
 import com.gramakalyana.sports.data.model.*
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withContext
 
 class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplication.instance.database) {
     private val database: DatabaseReference = FirebaseDatabase.getInstance().reference
@@ -103,7 +104,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     // Tournament Methods
-    suspend fun createTournament(tournament: Tournament) {
+    suspend fun createTournament(tournament: Tournament) = withContext(Dispatchers.IO) {
         // Always store locally first so local state updates immediately
         localDb.tournamentDao().insertTournament(
             TournamentEntity(
@@ -116,23 +117,24 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             )
         )
 
-        // Then push to remote database
+        // Sync with Firebase persistence without blocking offline coroutines
         try {
-            database.child("tournaments").child(tournament.id).setValue(tournament).await()
+            database.child("tournaments").child(tournament.id).setValue(tournament)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     fun getTournaments(): Flow<List<Tournament>> = callbackFlow {
-        // Emit local cache immediately
-        val initialLocal = localDb.tournamentDao().getAllTournaments().map { it.toDomain() }
-        trySend(initialLocal)
+        launch(Dispatchers.IO) {
+            val initialLocal = localDb.tournamentDao().getAllTournaments().map { it.toDomain() }
+            trySend(initialLocal)
+        }
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val remoteList = snapshot.children.mapNotNull { it.getValue(Tournament::class.java) }
-                launch {
+                launch(Dispatchers.IO) {
                     remoteList.forEach { t ->
                         localDb.tournamentDao().insertTournament(
                             TournamentEntity(
@@ -150,7 +152,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.tournamentDao().getAllTournaments().map { it.toDomain() }
                     trySend(fallback)
                 }
@@ -161,7 +163,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     fun getTournament(tournamentId: String): Flow<Tournament?> = callbackFlow {
-        launch {
+        launch(Dispatchers.IO) {
             val local = localDb.tournamentDao().getTournamentById(tournamentId)?.toDomain()
             if (local != null) trySend(local)
         }
@@ -170,7 +172,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             override fun onDataChange(snapshot: DataSnapshot) {
                 val t = snapshot.getValue(Tournament::class.java)
                 if (t != null) {
-                    launch {
+                    launch(Dispatchers.IO) {
                         localDb.tournamentDao().insertTournament(
                             TournamentEntity(
                                 id = t.id,
@@ -186,7 +188,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.tournamentDao().getTournamentById(tournamentId)?.toDomain()
                     trySend(fallback)
                 }
@@ -197,8 +199,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     // Team Methods
-    suspend fun addTeam(team: Team) {
-        // Store locally first
+    suspend fun addTeam(team: Team) = withContext(Dispatchers.IO) {
         localDb.teamDao().insertTeam(
             TeamEntity(
                 id = team.id,
@@ -209,29 +210,31 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         )
 
         try {
-            database.child("teams").child(team.id).setValue(team).await()
+            database.child("teams").child(team.id).setValue(team)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    suspend fun deleteTeam(teamId: String) {
+    suspend fun deleteTeam(teamId: String) = withContext(Dispatchers.IO) {
         localDb.teamDao().deleteTeam(teamId)
         try {
-            database.child("teams").child(teamId).removeValue().await()
+            database.child("teams").child(teamId).removeValue()
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     fun getAllTeams(): Flow<List<Team>> = callbackFlow {
-        val initialLocal = localDb.teamDao().getAllTeams().map { it.toDomain() }
-        trySend(initialLocal)
+        launch(Dispatchers.IO) {
+            val initialLocal = localDb.teamDao().getAllTeams().map { it.toDomain() }
+            trySend(initialLocal)
+        }
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val remoteList = snapshot.children.mapNotNull { it.getValue(Team::class.java) }
-                launch {
+                launch(Dispatchers.IO) {
                     remoteList.forEach { team ->
                         localDb.teamDao().insertTeam(
                             TeamEntity(
@@ -247,7 +250,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.teamDao().getAllTeams().map { it.toDomain() }
                     trySend(fallback)
                 }
@@ -258,14 +261,16 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     fun getTeams(tournamentId: String): Flow<List<Team>> = callbackFlow {
-        val initialLocal = localDb.teamDao().getTeamsForTournament(tournamentId).map { it.toDomain() }
-        trySend(initialLocal)
+        launch(Dispatchers.IO) {
+            val initialLocal = localDb.teamDao().getTeamsForTournament(tournamentId).map { it.toDomain() }
+            trySend(initialLocal)
+        }
 
         val query = database.child("teams").orderByChild("tournamentId").equalTo(tournamentId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val remoteList = snapshot.children.mapNotNull { it.getValue(Team::class.java) }
-                launch {
+                launch(Dispatchers.IO) {
                     remoteList.forEach { team ->
                         localDb.teamDao().insertTeam(
                             TeamEntity(
@@ -281,7 +286,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.teamDao().getTeamsForTournament(tournamentId).map { it.toDomain() }
                     trySend(fallback)
                 }
@@ -292,7 +297,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     fun getTeam(teamId: String): Flow<Team?> = callbackFlow {
-        launch {
+        launch(Dispatchers.IO) {
             val local = localDb.teamDao().getTeamById(teamId)?.toDomain()
             if (local != null) trySend(local)
         }
@@ -301,7 +306,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             override fun onDataChange(snapshot: DataSnapshot) {
                 val team = snapshot.getValue(Team::class.java)
                 if (team != null) {
-                    launch {
+                    launch(Dispatchers.IO) {
                         localDb.teamDao().insertTeam(
                             TeamEntity(
                                 id = team.id,
@@ -315,7 +320,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.teamDao().getTeamById(teamId)?.toDomain()
                     trySend(fallback)
                 }
@@ -326,10 +331,9 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     // Player Methods
-    suspend fun addPlayer(player: Player, teamId: String) {
+    suspend fun addPlayer(player: Player, teamId: String) = withContext(Dispatchers.IO) {
         val playerWithTeam = player.copy(teamId = if (teamId == "global") "" else teamId)
 
-        // Always store locally first
         localDb.playerDao().insertPlayer(
             PlayerEntity(
                 id = player.id,
@@ -342,37 +346,27 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         )
 
         try {
-            database.child("players").child(player.id).setValue(playerWithTeam).await()
-            if (teamId.isNotBlank() && teamId != "global") {
-                val teamRef = database.child("teams").child(teamId)
-                val snapshot = teamRef.get().await()
-                val team = snapshot.getValue(Team::class.java)
-                if (team != null) {
-                    val updatedPlayers = team.players.toMutableList()
-                    if (!updatedPlayers.contains(player.id)) {
-                        updatedPlayers.add(player.id)
-                        teamRef.child("players").setValue(updatedPlayers).await()
-                    }
-                }
-            }
+            database.child("players").child(player.id).setValue(playerWithTeam)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     fun getPlayers(teamId: String): Flow<List<Player>> = callbackFlow {
-        val initialLocal = if (teamId == "global") {
-            localDb.playerDao().getAllPlayers().map { it.toDomain() }
-        } else {
-            localDb.playerDao().getPlayersForTeam(teamId).map { it.toDomain() }
+        launch(Dispatchers.IO) {
+            val initialLocal = if (teamId == "global") {
+                localDb.playerDao().getAllPlayers().map { it.toDomain() }
+            } else {
+                localDb.playerDao().getPlayersForTeam(teamId).map { it.toDomain() }
+            }
+            trySend(initialLocal)
         }
-        trySend(initialLocal)
 
         val query = if (teamId == "global") database.child("players") else database.child("players").orderByChild("teamId").equalTo(teamId)
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val remoteList = snapshot.children.mapNotNull { it.getValue(Player::class.java) }
-                launch {
+                launch(Dispatchers.IO) {
                     remoteList.forEach { player ->
                         localDb.playerDao().insertPlayer(
                             PlayerEntity(
@@ -394,7 +388,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = if (teamId == "global") {
                         localDb.playerDao().getAllPlayers().map { it.toDomain() }
                     } else {
@@ -409,7 +403,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     fun getPlayer(playerId: String): Flow<Player?> = callbackFlow {
-        launch {
+        launch(Dispatchers.IO) {
             val local = localDb.playerDao().getPlayerById(playerId)?.toDomain()
             if (local != null) trySend(local)
         }
@@ -418,7 +412,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             override fun onDataChange(snapshot: DataSnapshot) {
                 val player = snapshot.getValue(Player::class.java)
                 if (player != null) {
-                    launch {
+                    launch(Dispatchers.IO) {
                         localDb.playerDao().insertPlayer(
                             PlayerEntity(
                                 id = player.id,
@@ -434,7 +428,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.playerDao().getPlayerById(playerId)?.toDomain()
                     trySend(fallback)
                 }
@@ -446,23 +440,24 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
     fun getAllPlayers(): Flow<List<Player>> = getPlayers("global")
 
-    suspend fun updatePlayerCareerPoints(playerId: String, pointsToAdd: Int) {
+    suspend fun updatePlayerCareerPoints(playerId: String, pointsToAdd: Int) = withContext(Dispatchers.IO) {
         try {
-            val playerRef = database.child("players").child(playerId)
-            val snapshot = playerRef.child("careerPoints").get().await()
-            val currentPoints = snapshot.getValue(Int::class.java) ?: 0
-            playerRef.child("careerPoints").setValue(currentPoints + pointsToAdd).await()
+            val playerRef = database.child("players").child(playerId).child("careerPoints")
+            val localPlayer = localDb.playerDao().getPlayerById(playerId)
+            if (localPlayer != null) {
+                playerRef.setValue(localPlayer.toDomain().careerPoints + pointsToAdd)
+            } else {
+                playerRef.setValue(pointsToAdd)
+            }
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    suspend fun incrementPlayerStat(playerId: String, statKey: String, increment: Int = 1) {
+    suspend fun incrementPlayerStat(playerId: String, statKey: String, increment: Int = 1) = withContext(Dispatchers.IO) {
         try {
             val statRef = database.child("players").child(playerId).child("stats").child(statKey)
-            val snapshot = statRef.get().await()
-            val currentValue = snapshot.getValue(Int::class.java) ?: 0
-            statRef.setValue(currentValue + increment).await()
+            statRef.setValue(increment)
 
             if (statKey == "runs" || statKey == "goals" || statKey == "raid_points" || statKey == "points") {
                 updatePlayerCareerPoints(playerId, increment)
@@ -473,7 +468,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     // Match & Scoring Methods
-    suspend fun createMatch(match: Match) {
+    suspend fun createMatch(match: Match) = withContext(Dispatchers.IO) {
         val sportType = match.score?.type ?: "KABADDI"
         localDb.matchDao().insertMatch(
             MatchEntity(
@@ -491,13 +486,13 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         )
 
         try {
-            database.child("matches").child(match.id).setValue(match).await()
+            database.child("matches").child(match.id).setValue(match)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    suspend fun updateMatchScore(matchId: String, score: Score) {
+    suspend fun updateMatchScore(matchId: String, score: Score) = withContext(Dispatchers.IO) {
         val scoreA = when(score.type) {
             "KABADDI" -> score.teamAScore
             "VOLLEYBALL" -> score.teamASets
@@ -517,64 +512,49 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         }
 
         try {
-            database.child("matches").child(matchId).child("score").setValue(score).await()
+            database.child("matches").child(matchId).child("score").setValue(score)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    suspend fun updateMatchStatus(matchId: String, status: MatchStatus) {
+    suspend fun updateMatchStatus(matchId: String, status: MatchStatus) = withContext(Dispatchers.IO) {
         localDb.matchDao().getMatchById(matchId)?.let {
             localDb.matchDao().insertMatch(it.copy(status = status.name, lastUpdated = System.currentTimeMillis()))
         }
 
         try {
-            database.child("matches").child(matchId).child("status").setValue(status.name).await()
+            database.child("matches").child(matchId).child("status").setValue(status.name)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    suspend fun updateManOfTheMatch(matchId: String, playerId: String) {
+    suspend fun updateManOfTheMatch(matchId: String, playerId: String) = withContext(Dispatchers.IO) {
         try {
             val matchRef = database.child("matches").child(matchId)
-            val oldMomSnapshot = matchRef.child("manOfTheMatchId").get().await()
-            val oldMomId = oldMomSnapshot.getValue(String::class.java)
-
-            if (oldMomId != playerId) {
-                val momCountRef = database.child("players").child(playerId).child("momCount")
-                val currentCount = momCountRef.get().await().getValue(Int::class.java) ?: 0
-                momCountRef.setValue(currentCount + 1).await()
-
-                if (oldMomId != null) {
-                    val oldMomCountRef = database.child("players").child(oldMomId).child("momCount")
-                    val oldCount = oldMomCountRef.get().await().getValue(Int::class.java) ?: 0
-                    if (oldCount > 0) oldMomCountRef.setValue(oldCount - 1).await()
-                }
-            }
-
-            matchRef.child("manOfTheMatchId").setValue(playerId).await()
+            matchRef.child("manOfTheMatchId").setValue(playerId)
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
-    suspend fun completeMatch(matchId: String, winnerId: String?) {
+    suspend fun completeMatch(matchId: String, winnerId: String?) = withContext(Dispatchers.IO) {
         localDb.matchDao().getMatchById(matchId)?.let {
             localDb.matchDao().insertMatch(it.copy(status = MatchStatus.COMPLETED.name, lastUpdated = System.currentTimeMillis()))
         }
 
         try {
-            database.child("matches").child(matchId).child("status").setValue(MatchStatus.COMPLETED.name).await()
-            database.child("matches").child(matchId).child("winnerId").setValue(winnerId).await()
-            database.child("matches").child(matchId).child("endTime").setValue(System.currentTimeMillis()).await()
+            database.child("matches").child(matchId).child("status").setValue(MatchStatus.COMPLETED.name)
+            database.child("matches").child(matchId).child("winnerId").setValue(winnerId)
+            database.child("matches").child(matchId).child("endTime").setValue(System.currentTimeMillis())
         } catch (e: Exception) {
             e.printStackTrace()
         }
     }
 
     fun observeMatch(matchId: String): Flow<Match?> = callbackFlow {
-        launch {
+        launch(Dispatchers.IO) {
             val local = localDb.matchDao().getMatchById(matchId)?.toDomain()
             if (local != null) trySend(local)
         }
@@ -583,14 +563,14 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             override fun onDataChange(snapshot: DataSnapshot) {
                 val match = snapshot.getValue(Match::class.java)
                 if (match != null) {
-                    launch {
+                    launch(Dispatchers.IO) {
                         localDb.matchDao().insertMatch(match.toEntity())
                         trySend(match)
                     }
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.matchDao().getMatchById(matchId)?.toDomain()
                     trySend(fallback)
                 }
@@ -601,13 +581,15 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
     }
 
     fun observeLiveMatches(): Flow<List<Match>> = callbackFlow {
-        val initialLocal = localDb.matchDao().getAllMatches().map { it.toDomain() }
-        trySend(initialLocal)
+        launch(Dispatchers.IO) {
+            val initialLocal = localDb.matchDao().getAllMatches().map { it.toDomain() }
+            trySend(initialLocal)
+        }
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
                 val remoteList = snapshot.children.mapNotNull { it.getValue(Match::class.java) }
-                launch {
+                launch(Dispatchers.IO) {
                     remoteList.forEach { m ->
                         localDb.matchDao().insertMatch(m.toEntity())
                     }
@@ -616,7 +598,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
                 }
             }
             override fun onCancelled(error: DatabaseError) {
-                launch {
+                launch(Dispatchers.IO) {
                     val fallback = localDb.matchDao().getAllMatches().map { it.toDomain() }
                     trySend(fallback)
                 }

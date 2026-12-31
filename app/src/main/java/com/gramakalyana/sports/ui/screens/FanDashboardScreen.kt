@@ -86,10 +86,8 @@ fun FanDashboardScreen(
                             if (currentUser != null) {
                                 auth.signOut()
                                 currentUser = null
-                                onAdminLogin()
-                            } else {
-                                onAdminLogin()
                             }
+                            onAdminLogin()
                         },
                         shape = CircleShape,
                         colors = ButtonDefaults.buttonColors(
@@ -99,7 +97,7 @@ fun FanDashboardScreen(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 6.dp)
                     ) {
                         Text(
-                            text = if (currentUser != null) "Logout" else "Scorer Login",
+                            text = if (currentUser != null) "Logout" else "Role Selection",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.Bold
                         )
@@ -185,7 +183,7 @@ fun LiveMatchesTab(matches: List<Match>, teams: List<Team>, onMatchSelected: (St
                 }
             }
         } else {
-            items(matches) { match ->
+            items(matches, key = { it.id }) { match ->
                 val s = match.score ?: Score()
                 val scoreText = when (s.type) {
                     "KABADDI" -> "${s.teamAScore} - ${s.teamBScore}"
@@ -210,7 +208,7 @@ fun PublicTournamentsTab(tournaments: List<Tournament>, onTournamentSelected: (S
                 Text("No active tournaments found.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            items(tournaments) { tournament ->
+            items(tournaments, key = { it.id }) { tournament ->
                 Card(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -237,7 +235,7 @@ fun PublicPlayersTab(players: List<Player>, onPlayerSelected: (String) -> Unit =
                 Text("No players registered yet.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         } else {
-            items(players) { player ->
+            items(players, key = { it.id }) { player ->
                 ListItem(
                     modifier = Modifier.clickable { onPlayerSelected(player.id) },
                     headlineContent = { Text(player.name, fontWeight = FontWeight.Bold) },

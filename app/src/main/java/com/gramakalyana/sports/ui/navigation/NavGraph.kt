@@ -118,7 +118,7 @@ fun AppNavGraph(navController: NavHostController) {
                 },
                 onLogout = {
                     navController.navigate(Screen.RoleSelection.route) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                     }
                 }
             )
@@ -173,7 +173,7 @@ fun AppNavGraph(navController: NavHostController) {
             FanDashboardScreen(
                 onAdminLogin = {
                     navController.navigate(Screen.RoleSelection.route) {
-                        popUpTo(0) { inclusive = true }
+                        popUpTo(navController.graph.id) { inclusive = true }
                     }
                 },
                 onMatchSelected = { matchId ->

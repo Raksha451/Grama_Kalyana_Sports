@@ -98,7 +98,7 @@ fun MainDashboardScreen(navController: NavHostController, userRole: String = "sc
                     },
                     onLogout = {
                         navController.navigate(Screen.RoleSelection.route) {
-                            popUpTo(0) { inclusive = true }
+                            popUpTo(navController.graph.id) { inclusive = true }
                         }
                     },
                     isAdmin = userRole == "admin"
@@ -118,7 +118,7 @@ fun MainDashboardScreen(navController: NavHostController, userRole: String = "sc
                 ProfileScreen(
                     onLogout = {
                         navController.navigate(Screen.RoleSelection.route) {
-                            popUpTo(0) { inclusive = true }
+                            popUpTo(navController.graph.id) { inclusive = true }
                         }
                     },
                     userRole = userRole
