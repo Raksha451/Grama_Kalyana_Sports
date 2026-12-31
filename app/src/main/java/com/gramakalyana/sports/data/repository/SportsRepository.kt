@@ -15,6 +15,85 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+data class TournamentDto(
+    val id: String = "",
+    val name: String = "",
+    val sportType: String = "KABADDI",
+    val startDate: Long = 0L,
+    val endDate: Long = 0L,
+    val venue: String = "",
+    val organizerId: String = ""
+) {
+    fun toDomain(): Tournament {
+        val sport = try { SportType.valueOf(sportType) } catch (e: Exception) { SportType.KABADDI }
+        return Tournament(
+            id = id,
+            name = name,
+            sportType = sport,
+            startDate = startDate,
+            endDate = endDate,
+            venue = venue,
+            organizerId = organizerId
+        )
+    }
+}
+
+fun Tournament.toDto(): TournamentDto {
+    return TournamentDto(
+        id = id,
+        name = name,
+        sportType = sportType.name,
+        startDate = startDate,
+        endDate = endDate,
+        venue = venue,
+        organizerId = organizerId
+    )
+}
+
+data class MatchDto(
+    val id: String = "",
+    val tournamentId: String = "",
+    val teamAId: String = "",
+    val teamBId: String = "",
+    val status: String = "SCHEDULED",
+    val startTime: Long = 0L,
+    val endTime: Long? = null,
+    val winnerId: String? = null,
+    val manOfTheMatchId: String? = null,
+    val score: Score? = null
+) {
+    fun toDomain(): Match {
+        val matchStatus = try { MatchStatus.valueOf(status) } catch (e: Exception) { MatchStatus.SCHEDULED }
+        return Match(
+            id = id,
+            tournamentId = tournamentId,
+            teamAId = teamAId,
+            teamBId = teamBId,
+            status = matchStatus,
+            startTime = startTime,
+            endTime = endTime,
+            winnerId = winnerId,
+            manOfTheMatchId = manOfTheMatchId,
+            score = score
+        )
+    }
+}
+
+fun Match.toDto(): MatchDto {
+    return MatchDto(
+        id = id,
+        tournamentId = tournamentId,
+        teamAId = teamAId,
+        teamBId = teamBId,
+        status = status.name,
+        startTime = startTime,
+        endTime = endTime,
+        winnerId = winnerId,
+        manOfTheMatchId = manOfTheMatchId,
+        score = score
+    )
+}
+
 class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplication.instance.database) {
     private val database: DatabaseReference = FirebaseDatabase.getInstance().reference
 
@@ -117,9 +196,9 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
             )
         )
 
-        // Sync with Firebase persistence without blocking offline coroutines
+        // Sync with Firebase persistence using DTO for enum safety
         try {
-            database.child("tournaments").child(tournament.id).setValue(tournament)
+            database.child("tournaments").child(tournament.id).setValue(tournament.toDto())
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -133,7 +212,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val remoteList = snapshot.children.mapNotNull { it.getValue(Tournament::class.java) }
+                val remoteList = snapshot.children.mapNotNull { it.getValue(TournamentDto::class.java)?.toDomain() }
                 launch(Dispatchers.IO) {
                     remoteList.forEach { t ->
                         localDb.tournamentDao().insertTournament(
@@ -170,7 +249,8 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val t = snapshot.getValue(Tournament::class.java)
+                val dto = snapshot.getValue(TournamentDto::class.java)
+                val t = dto?.toDomain()
                 if (t != null) {
                     launch(Dispatchers.IO) {
                         localDb.tournamentDao().insertTournament(
@@ -502,7 +582,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
         )
 
         try {
-            database.child("matches").child(match.id).setValue(match)
+            database.child("matches").child(match.id).setValue(match.toDto())
         } catch (e: Exception) {
             e.printStackTrace()
         }
@@ -577,7 +657,8 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val match = snapshot.getValue(Match::class.java)
+                val dto = snapshot.getValue(MatchDto::class.java)
+                val match = dto?.toDomain()
                 if (match != null) {
                     launch(Dispatchers.IO) {
                         localDb.matchDao().insertMatch(match.toEntity())
@@ -604,7 +685,7 @@ class SportsRepository(private val localDb: AppDatabase = GramaKalyanaApplicatio
 
         val listener = object : ValueEventListener {
             override fun onDataChange(snapshot: DataSnapshot) {
-                val remoteList = snapshot.children.mapNotNull { it.getValue(Match::class.java) }
+                val remoteList = snapshot.children.mapNotNull { it.getValue(MatchDto::class.java)?.toDomain() }
                 launch(Dispatchers.IO) {
                     remoteList.forEach { m ->
                         localDb.matchDao().insertMatch(m.toEntity())
